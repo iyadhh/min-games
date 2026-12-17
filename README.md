@@ -1,12 +1,13 @@
 # Min Games
 
 Tiny one-screen games for the phone, installable as apps (PWA, offline).
-Live: https://iyadhh.github.io/min-games/
+Live: https://iyadhh.github.io/min-games/ (install this one page to get every game in one app; each game has a pause/menu button to switch games)
 
 | Game | Path | Code |
 |---|---|---|
 | Fruit Merge: drop fruits, merge matching ones | `/fruit-merge/` | `src/fruit-merge/` |
 | Noodle Rumble: eat, grow, swallow smaller snakes | `/snake/` | `src/snake/` |
+| Deep Bite: shark eats smaller fish, from the shallows to the deep | `/shark/` | `src/shark/` |
 
 The root page (`index.html`, `src/hub.ts`) is the menu. Each game has its own page, manifest (`public/<game>/manifest.webmanifest`) and icons, so each can be added to the home screen on its own. One service worker at the root caches everything.
 
@@ -14,6 +15,15 @@ The root page (`index.html`, `src/hub.ts`) is the menu. Each game has its own pa
 - One finger steers: the snake turns toward your finger. A second finger or the ⚡ button boosts (costs a little length).
 - Eat glowing dots to grow longer and thicker.
 - Head to head, the longer snake swallows the shorter one. Running your head into another snake's body or a wall ends your game. Dead snakes turn into food.
+
+## Deep Bite rules
+- Swim toward your finger; ⚡ (or a second finger) dashes, then recharges.
+- Eat fish at least 10% smaller than you (green outline). Biting a fish your size or bigger (red outline) kills you, and bigger fish hunt you (red arrows at the screen edge).
+- Deeper water pays more points (×1.5 open blue, ×2.5 the deep) but has bigger hunters and gets dark.
+- Food and power-ups: krill, golden fish (big bonus), 🛡️ shield (survive one bite), 🧲 magnet, 💨 speed kelp, ⭐ frenzy (eat up to 1.5× your size). Jellyfish sting and shrink you.
+- Quick bites build a combo up to ×5. Grow through Pup → Reef → Tiger → Great Shark → Megalodon. Each run has 3 missions worth +500 each.
+
+Shared code (sound, buttons/overlays, finger input, offline) lives in `src/shared/`.
 
 ## Develop
 - `npm install`, `npm run dev -- --host` (play on the phone over Wi‑Fi)

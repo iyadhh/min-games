@@ -1,17 +1,18 @@
 import { registerServiceWorker } from "../shared/pwa";
 import { follow, targetScale, type Camera } from "./camera";
-import { drawHud, drawOverlay, inRect, type OverlayButtons } from "./hud";
-import { Input } from "./input";
+import { Input } from "../shared/input";
+import { blip, vibrate } from "../shared/sound";
+import { boostButton, drawOverlay, inRect, menuButton, type OverlayButtons } from "../shared/ui";
+import { drawHud } from "./hud";
 import { renderWorld } from "./render";
-import { blip, vibrate } from "./sound";
 import { ARENA, World } from "./world";
 
 const BEST_KEY = "sn.best";
 const canvas = document.getElementById("game") as HTMLCanvasElement;
 const ctx = canvas.getContext("2d")!;
-const input = new Input(canvas);
+const input = new Input(canvas, boostButton);
 
-type State = "start" | "play" | "dead";
+type State = "start" | "play" | "paused" | "dead";
 let state: State = "start";
 let world = new World(false);
 let cam: Camera = { x: ARENA.w / 2, y: ARENA.h / 2, scale: 0.5 };
@@ -63,8 +64,17 @@ function startGame(): void {
 }
 
 input.onTap = (x, y) => {
+  if (state === "play" && inRect(menuButton(canvas.clientWidth), x, y)) {
+    state = "paused";
+    return;
+  }
+  if (state === "paused") {
+    if (inRect(buttons?.secondary ?? null, x, y)) location.href = "../";
+    else if (inRect(buttons?.primary ?? null, x, y)) { state = "play"; input.reset(); }
+    return;
+  }
   if (!buttons || (state === "dead" && performance.now() - deadAt < 800)) return;
-  if (inRect(buttons.primary, x, y) || (state === "start" && !buttons.secondary)) startGame();
+  if (inRect(buttons.primary, x, y)) startGame();
   else if (buttons.secondary && inRect(buttons.secondary, x, y)) location.href = "../";
 };
 
@@ -75,6 +85,7 @@ function frame(t: number): void {
   acc += Math.min(100, t - last);
   last = t;
   const me = world.player;
+  if (state === "paused") acc = 0;
   while (acc >= STEP) {
     if (me?.alive) {
       if (input.angle !== null) me.target = input.angle;
@@ -97,14 +108,15 @@ function frame(t: number): void {
   renderWorld(ctx, world, cam, w, h, t);
   buttons = null;
   if (state === "play") drawHud(ctx, world, w, h, !!me?.boosting);
+  else if (state === "paused") buttons = drawOverlay(ctx, w, h, { title: "Paused", sub: `Length ${me?.score ?? 0}`, primary: "Resume", secondary: "Menu" });
   else if (state === "start") {
     buttons = drawOverlay(ctx, w, h, {
       title: "Noodle Rumble",
       sub: best ? `Best length ${best}` : "Eat glowing dots. Swallow smaller snakes.",
       big: "🐍",
-      primary: "Tap to play",
+      primary: "Play",
+      secondary: "Menu",
     });
-    buttons.secondary = null;
   } else if (performance.now() - deadAt > 600) {
     buttons = drawOverlay(ctx, w, h, {
       title: deathTitle,

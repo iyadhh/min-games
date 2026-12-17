@@ -1,4 +1,4 @@
-import { boostButton, inRect } from "./hud";
+import { inRect, type Rect } from "./ui";
 
 /** One finger steers (toward the finger from the screen centre); a second finger or the ⚡ button boosts. */
 export class Input {
@@ -8,7 +8,7 @@ export class Input {
   private mouseDown = false;
   onTap: (x: number, y: number) => void = () => {};
 
-  constructor(private canvas: HTMLCanvasElement) {
+  constructor(private canvas: HTMLCanvasElement, private boostRect: (w: number, h: number) => Rect) {
     canvas.addEventListener("pointerdown", (e) => this.down(e));
     canvas.addEventListener("pointermove", (e) => this.move(e));
     canvas.addEventListener("pointerup", (e) => this.up(e));
@@ -41,7 +41,7 @@ export class Input {
       return;
     }
     this.canvas.setPointerCapture(e.pointerId);
-    const onButton = inRect(boostButton(this.canvas.clientWidth, this.canvas.clientHeight), e.clientX, e.clientY);
+    const onButton = inRect(this.boostRect(this.canvas.clientWidth, this.canvas.clientHeight), e.clientX, e.clientY);
     if (onButton || this.steerId !== null) this.boostIds.add(e.pointerId);
     else {
       this.steerId = e.pointerId;

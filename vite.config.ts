@@ -10,6 +10,7 @@ export default defineConfig({
         hub: resolve(__dirname, "index.html"),
         "fruit-merge": resolve(__dirname, "fruit-merge/index.html"),
         snake: resolve(__dirname, "snake/index.html"),
+        shark: resolve(__dirname, "shark/index.html"),
       },
     },
   },

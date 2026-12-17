@@ -26,11 +26,12 @@
     .card .best { margin-top: 6px; font-size: 13px; font-weight: 700; opacity: 0.9; }
     .fruit { background: #fdf3e3; }
     a.card.snake { background: #141a2e; color: #eef2ff; }
+    a.card.shark { background: linear-gradient(160deg, #3cbcdc, #0e4d75); color: #f0fbff; }
   </style>
 </head>
 <body>
   <h1>Min Games</h1>
-  <p class="sub">Pick a game. Each one can be added to your home screen.</p>
+  <p class="sub">Pick a game. Add this page to your home screen to get all games in one app.</p>
   <div class="games">
     <a class="card fruit" href="fruit-merge/">
       <img src="icons/icon-192.png" alt="" />
@@ -39,6 +40,10 @@
     <a class="card snake" href="snake/">
       <img src="icons/snake-icon-192.png" alt="" />
       <div><h2>Noodle Rumble</h2><p>Eat, grow, and swallow smaller snakes.</p><div class="best" data-best="sn.best"></div></div>
+    </a>
+    <a class="card shark" href="shark/">
+      <img src="icons/shark-icon-192.png" alt="" />
+      <div><h2>Deep Bite</h2><p>Eat smaller fish, dodge bigger ones, become a megalodon.</p><div class="best" data-best="db.best"></div></div>
     </a>
   </div>
   <script type="module" src="/src/hub.ts"></script>

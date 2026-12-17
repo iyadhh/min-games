@@ -1,0 +1,9 @@
+{
+  "name": "Deep Bite", "short_name": "Deep Bite", "description": "Eat smaller fish, grow into a megalodon.",
+  "start_url": "./", "scope": "./", "display": "standalone", "orientation": "portrait",
+  "background_color": "#0e4d75", "theme_color": "#0e4d75",
+  "icons": [
+    { "src": "../icons/shark-icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "../icons/shark-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

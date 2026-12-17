@@ -1,7 +1,7 @@
 import { registerServiceWorker } from "../shared/pwa";
 import { Game } from "./game";
 import { H, W } from "./layout";
-import { MUTE_BTN, render } from "./render";
+import { MENU_BTN, MUTE_BTN, render } from "./render";
 
 const canvas = document.getElementById("game") as HTMLCanvasElement;
 const ctx = canvas.getContext("2d")!;
@@ -33,6 +33,10 @@ canvas.addEventListener("pointerdown", (e) => {
   const p = toGame(e);
   if (p.x >= MUTE_BTN.x && p.x <= MUTE_BTN.x + MUTE_BTN.w && p.y >= MUTE_BTN.y && p.y <= MUTE_BTN.y + MUTE_BTN.h) {
     game.fx.toggleMute();
+    return;
+  }
+  if (p.x >= MENU_BTN.x && p.x <= MENU_BTN.x + MENU_BTN.w && p.y >= MENU_BTN.y && p.y <= MENU_BTN.y + MENU_BTN.h) {
+    if (game.over || game.score.value === 0 || confirm("Leave this game? Your current score will be lost.")) location.href = "../";
     return;
   }
   if (game.over) {

@@ -14,6 +14,10 @@ describe("every level can be finished", () => {
     const lv = endlessLevel(7, 30);
     expect(solve(lv, 3_000_000).ok).toBe(true);
   }, 120_000);
+  it("there are 10 levels with unique ids", () => {
+    expect(LEVELS).toHaveLength(10);
+    expect(new Set(LEVELS.map((l) => l.id)).size).toBe(10);
+  });
   it("levels get longer and harder", () => {
     const w = LEVELS.map((l) => buildLevel(l).w);
     expect(w.every((x) => x > 250)).toBe(true);

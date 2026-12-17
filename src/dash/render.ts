@@ -10,7 +10,7 @@ export interface View { w: number; h: number; T: number; floorY: number; camX: n
 export function makeView(w: number, h: number, px: number, top = 0, bottom = 0): View {
   if (w > h) {
     const floorY = h - Math.max(34, bottom + 24);
-    const T = Math.min((floorY - top - 74) / H, w / 12);
+    const T = Math.min((floorY - top - 52) / H, w / 12);
     return { w, h, T, floorY, camX: px - (w / T) * 0.25 };
   }
   const T = Math.min(w / 9.5, (h * 0.6) / H);

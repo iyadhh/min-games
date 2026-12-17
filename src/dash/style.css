@@ -1,9 +1,12 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; background: #0d0b26; color: #fff; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-canvas { display: block; width: 100vw; height: 100dvh; }
-.overlay { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; touch-action: pan-y;
-  padding: max(12px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+#stage { position: fixed; top: 0; left: 0; width: 100vw; height: 100dvh; overflow: hidden; }
+/* Phone held upright (or the app can't rotate): turn the whole game sideways ourselves. */
+body.turned #stage { width: 100dvh; height: 100vw; transform: rotate(90deg) translateY(-100%); transform-origin: top left; }
+canvas { display: block; width: 100%; height: 100%; }
+.overlay { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; touch-action: pan-y;
+  padding: 12px max(16px, env(safe-area-inset-left)) 16px max(16px, env(safe-area-inset-right));
   background: radial-gradient(ellipse at 50% 0%, #3b1d7a 0%, #0d0b26 65%); }
 .overlay[hidden] { display: none; }
 .overlay.dim { background: rgba(8,6,25,0.78); justify-content: center; align-items: center; }
@@ -40,7 +43,7 @@ canvas { display: block; width: 100vw; height: 100dvh; }
 .btn.primary { background: linear-gradient(180deg, #ff6b9a, #ff2e63); }
 .btn[hidden] { display: none; }
 /* Pulse Dash is played sideways: two columns of levels, compact cards */
-@media (orientation: landscape) {
+@media all {
   .overlay { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
   .levels { display: grid; grid-template-columns: 1fr 1fr; }
   .lvl { padding: 10px 12px; }

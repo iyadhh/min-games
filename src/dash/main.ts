@@ -1,8 +1,7 @@
 import { lockOrientation } from "../shared/orientation";
 import { registerServiceWorker } from "../shared/pwa";
-import { safeInsets } from "../shared/safe";
 import { blip, crunch, vibrate } from "../shared/sound";
-import { drawHomeButton, drawMenuButton, homeButton, inRect, menuButton, type Rect } from "../shared/ui";
+import { inRect, type Rect } from "../shared/ui";
 import type { Level } from "./level";
 import { buildLevel, endlessLevel, LEVELS } from "./levels";
 import { solve } from "./bot";
@@ -11,6 +10,7 @@ import { Music } from "./music";
 import { clonePlayer, DT, newPlayer, progress, step, type Player } from "./physics";
 import { COLORS, drawParticles, drawPlayer, drawWorld, Fx, makeView } from "./render";
 import { loadSave, writeSave } from "./save";
+import { applyTurn, flagButton, hudButtons, stageInsets, toStage } from "./stage";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>("game");
@@ -39,6 +39,7 @@ let demoInputs: boolean[] = [];
 let demoSteps = 0;
 
 function resize(): void {
+  applyTurn();
   const dpr = window.devicePixelRatio || 1;
   canvas.width = Math.round(canvas.clientWidth * dpr);
   canvas.height = Math.round(canvas.clientHeight * dpr);
@@ -47,7 +48,6 @@ window.addEventListener("resize", resize);
 resize();
 
 const levelInfo = () => LEVELS.find((l) => l.id === levelId);
-const flagButton = (): Rect => ({ x: 14, y: canvas.clientHeight - 84 - safeInsets().bottom, w: 64, h: 64 });
 
 function showMenu(): void {
   state = "menu";
@@ -128,10 +128,11 @@ function pause(leaving: boolean): void {
 // --- input: hold anywhere to jump; buttons on top
 canvas.addEventListener("pointerdown", (e) => {
   if (state !== "play") return;
-  const w = canvas.clientWidth;
-  if (inRect(menuButton(w), e.clientX, e.clientY)) return pause(false);
-  if (inRect(homeButton(w), e.clientX, e.clientY)) return pause(true);
-  if (save.practice && inRect(flagButton(), e.clientX, e.clientY)) {
+  const { x, y } = toStage(e.clientX, e.clientY);
+  const b = hudButtons();
+  if (inRect(b.pause, x, y)) return pause(false);
+  if (inRect(b.home, x, y)) return pause(true);
+  if (save.practice && inRect(flagButton(canvas.clientHeight), x, y)) {
     if (p.onGround || p.mode === "fly") { checkpoint = clonePlayer(p); blip(880, 0.1, 0.12); }
     return;
   }
@@ -157,9 +158,8 @@ let acc = 0;
 function frame(t: number): void {
   const dt = Math.min(0.05, (t - last) / 1000);
   last = t;
-  const upright = canvas.clientHeight > canvas.clientWidth;
-  if (state === "play" && upright) { acc = 0; holds = 0; }
-  else if (state === "play") {
+  if (canvas.width !== Math.round(canvas.clientWidth * (window.devicePixelRatio || 1))) resize();
+  if (state === "play") {
     acc += dt;
     const hold = holds > 0 || keyHold;
     while (acc >= DT && state === "play") {
@@ -179,77 +179,56 @@ function frame(t: number): void {
   const h = canvas.clientHeight;
   const dpr = canvas.width / w;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const ins = safeInsets();
+  const ins = stageInsets();
   const v = makeView(w, h, p.x, ins.top, ins.bottom);
   drawWorld(ctx, v, lv, p, music.beatPhase(), t, attempt);
   if (state !== "dead") drawPlayer(ctx, v, p, COLORS[save.color], save.face);
   drawParticles(ctx, v, fx);
   if (flash > 0) { ctx.fillStyle = `rgba(255,255,255,${flash * 0.35})`; ctx.fillRect(0, 0, w, h); }
   if (state !== "menu") drawHud(w, h);
-  if (state === "play" && upright) drawRotateHint(w, h, t);
   requestAnimationFrame(frame);
 }
 
-/** Pulse Dash is played sideways: shown while the phone is upright (and the game waits). */
-function drawRotateHint(w: number, h: number, t: number): void {
-  ctx.fillStyle = "rgba(8,6,25,0.85)";
-  ctx.fillRect(0, 0, w, h);
-  ctx.save();
-  ctx.translate(w / 2, h * 0.42);
-  ctx.rotate(-Math.PI / 2 * Math.min(1, ((t / 1200) % 2)));
-  ctx.strokeStyle = "#fff";
-  ctx.lineWidth = 4;
+function roundButton(r: Rect, icon: string): void {
+  ctx.fillStyle = "rgba(255,255,255,0.16)";
   ctx.beginPath();
-  ctx.roundRect(-28, -48, 56, 96, 10);
-  ctx.stroke();
-  ctx.restore();
+  ctx.arc(r.x + r.w / 2, r.y + r.h / 2, r.w / 2, 0, Math.PI * 2);
+  ctx.fill();
   ctx.fillStyle = "#fff";
+  ctx.font = `${Math.round(r.w * 0.45)}px system-ui, sans-serif`;
   ctx.textAlign = "center";
-  ctx.font = "900 24px system-ui, sans-serif";
-  ctx.fillText("Turn your phone sideways", w / 2, h * 0.42 + 100);
-  ctx.font = "600 15px system-ui, sans-serif";
-  ctx.fillStyle = "rgba(255,255,255,0.8)";
-  ctx.fillText("Pulse Dash is played in landscape", w / 2, h * 0.42 + 126);
+  ctx.fillText(icon, r.x + r.w / 2, r.y + r.h / 2 + r.w * 0.16);
 }
 
+/** One slim strip along the top: 🏠 ⏸ [progress] 42% PRACTICE. */
 function drawHud(w: number, h: number): void {
-  const T = safeInsets().top;
-  const wide = w > h;
-  // progress bar (beside the buttons when sideways)
-  const bw = wide ? Math.min(220, w * 0.26) : Math.min(260, w - 180);
-  const bx = wide ? w / 2 + 40 : (w - bw) / 2;
-  const by = wide ? 27 + T : 66 + T;
+  const { home, pause: pz } = hudButtons();
+  roundButton(home, "🏠");
+  roundButton(pz, "❚❚");
+  const bx = pz.x + pz.w + 14;
+  const bw = Math.min(300, w * 0.32);
+  const by = pz.y + pz.h / 2 - 4;
   ctx.fillStyle = "rgba(0,0,0,0.35)";
-  ctx.fillRect(bx, by, bw, 10);
+  ctx.fillRect(bx, by, bw, 8);
   ctx.fillStyle = "#7CFC9A";
   const pct = progress(p, lv);
-  ctx.fillRect(bx, by, (bw * pct) / 100, 10);
+  ctx.fillRect(bx, by, (bw * pct) / 100, 8);
   ctx.fillStyle = "#fff";
   ctx.font = "800 14px system-ui, sans-serif";
-  ctx.textAlign = "center";
-  const label = levelId === "endless" ? `${Math.floor(p.x)} m` : `${Math.floor(pct)}%`;
-  if (wide) { ctx.textAlign = "left"; ctx.fillText(label, bx + bw + 10, by + 10); ctx.textAlign = "center"; }
-  else ctx.fillText(label, w / 2, by + 28);
+  ctx.textAlign = "left";
+  ctx.fillText(levelId === "endless" ? `${Math.floor(p.x)} m` : `${Math.floor(pct)}%`, bx + bw + 10, by + 9);
   if (save.practice) {
     ctx.fillStyle = "#ffd60a";
-    if (wide) { ctx.textAlign = "right"; ctx.fillText("PRACTICE", w / 2 - 90, by + 10); ctx.textAlign = "center"; }
-    else ctx.fillText("PRACTICE", w / 2, by + 46);
-    const f = flagButton();
-    ctx.fillStyle = "rgba(255,255,255,0.18)";
-    ctx.beginPath();
-    ctx.arc(f.x + f.w / 2, f.y + f.h / 2, f.w / 2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.font = "28px system-ui, sans-serif";
-    ctx.fillStyle = "#fff";
-    ctx.fillText("🚩", f.x + f.w / 2, f.y + f.h / 2 + 10);
+    ctx.fillText("PRACTICE", bx + bw + 58, by + 9);
+    const f = flagButton(h);
+    roundButton(f, "🚩");
   }
   if (newBest && performance.now() - newBestAt < 1600) {
     ctx.font = "900 26px system-ui, sans-serif";
     ctx.fillStyle = "#ffd60a";
-    ctx.fillText(newBest, w / 2, h * 0.3);
+    ctx.textAlign = "center";
+    ctx.fillText(newBest, w / 2, h * 0.35);
   }
-  drawMenuButton(ctx, w);
-  drawHomeButton(ctx, w);
 }
 
 showMenu();

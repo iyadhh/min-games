@@ -22,7 +22,7 @@ function cubeIcon(color: string, face: number): HTMLCanvasElement {
 export function renderMenu(s: DashSave, play: (id: string) => void, changed: () => void): void {
   const list = $("levels");
   list.innerHTML = "";
-  const cards = [...LEVELS.map((l, i) => ({ id: l.id, n: String(i + 1), name: l.name, stars: "★".repeat(l.stars) + "☆".repeat(3 - l.stars), hue: l.hue, locked: i > 0 && !s.done[LEVELS[i - 1].id] })),
+  const cards = [...LEVELS.map((l, i) => ({ id: l.id, n: String(i + 1), name: l.name, stars: "★".repeat(l.stars) + "☆".repeat(5 - l.stars), hue: l.hue, locked: i > 0 && !s.done[LEVELS[i - 1].id] })),
     { id: "endless", n: "∞", name: "Endless", stars: "random every time", hue: 30, locked: !s.done[LEVELS[0].id] }];
   for (const c of cards) {
     const b = document.createElement("button");

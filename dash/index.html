@@ -12,6 +12,8 @@
   <link rel="stylesheet" href="/src/dash/style.css" />
 </head>
 <body>
+  <!-- The stage is always landscape: when the phone stays upright it is turned 90° so you can play sideways. -->
+  <div id="stage">
   <canvas id="game"></canvas>
 
   <section id="menu" class="overlay">
@@ -51,6 +53,7 @@
     </div>
   </section>
 
+  </div>
   <script type="module" src="/src/dash/main.ts"></script>
 </body>
 </html>

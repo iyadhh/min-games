@@ -1,3 +1,4 @@
+import { registerServiceWorker } from "../shared/pwa";
 import { Game } from "./game";
 import { H, W } from "./layout";
 import { MUTE_BTN, render } from "./render";
@@ -70,3 +71,4 @@ function frame(t: number): void {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+registerServiceWorker("../");

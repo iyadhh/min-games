@@ -1,25 +1,26 @@
+import { resolve } from "node:path";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
   base: "./",
+  build: {
+    rollupOptions: {
+      input: {
+        hub: resolve(__dirname, "index.html"),
+        "fruit-merge": resolve(__dirname, "fruit-merge/index.html"),
+        snake: resolve(__dirname, "snake/index.html"),
+      },
+    },
+  },
   plugins: [
     VitePWA({
-      registerType: "autoUpdate",
-      includeAssets: ["icons/*.png"],
-      manifest: {
-        name: "Fruit Merge",
-        short_name: "Fruit Merge",
-        description: "Drop fruits, merge them, chase the big one.",
-        display: "standalone",
-        orientation: "portrait",
-        background_color: "#fdf3e3",
-        theme_color: "#fdf3e3",
-        start_url: "./",
-        icons: [
-          { src: "icons/icon-192.png", sizes: "192x192", type: "image/png" },
-          { src: "icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any maskable" },
-        ],
+      // Each page has its own hand-written manifest and registers the worker itself.
+      manifest: false,
+      injectRegister: false,
+      workbox: {
+        globPatterns: ["**/*.{js,css,html,png,webmanifest}"],
+        navigateFallback: null,
       },
     }),
   ],

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DROP_SHARE, deathPellets, headOnWinner, hitsBody, randomPelletValue } from "./rules";
+import { circlesTouch, DROP_SHARE, deathPellets, headOnWinner, hitsBody, randomPelletValue } from "./rules";
+import { wrapDx, wrapX } from "./arena";
 import { Snake, segmentCount, snakeRadius, START_MASS } from "./snake";
 
 const style = { name: "t", color: "#fff", stripe: "#000" };
@@ -68,5 +69,13 @@ describe("death", () => {
     const pellets = deathPellets(pts, 90, 0);
     const total = pellets.reduce((t, p) => t + p.value, 0);
     expect(total).toBeCloseTo(90 * DROP_SHARE);
+  });
+});
+
+describe("endless sideways", () => {
+  it("things on both sides of the seam touch", () => {
+    expect(circlesTouch({ x: 2, y: 100 }, 10, { x: 2398, y: 100 }, 10)).toBe(true);
+    expect(wrapDx(2398 - 2)).toBe(-4);
+    expect(wrapX(-5)).toBe(2395);
   });
 });

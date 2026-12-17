@@ -2,10 +2,10 @@ import { think } from "./bots";
 import { EAT_SHARE, circlesTouch, deathPellets, headOnWinner, hitsBody, pelletRadius, randomPelletValue, type Pellet } from "./rules";
 import { Snake, START_MASS, type Pt, type SnakeStyle } from "./snake";
 
-import { ARENA } from "./arena";
+import { ARENA, wrapDx, wrapX } from "./arena";
 export { ARENA };
-const PELLET_TARGET = 650;
-const BOT_COUNT = 12;
+const PELLET_TARGET = 950;
+const BOT_COUNT = 16;
 
 const NAMES = ["Kiwi", "Noodle", "Ziggy", "Pickle", "Mango", "Bolt", "Sprout", "Jelly", "Taco", "Pixel", "Wasabi", "Biscuit", "Rocket", "Tofu"];
 const STYLES: [string, string][] = [
@@ -44,7 +44,7 @@ export class World {
     const m = 70;
     const roll = value === undefined ? randomPelletValue() : { value, kind: "normal" as const };
     this.pellets.push({
-      x: x ?? m + Math.random() * (ARENA.w - m * 2),
+      x: x === undefined ? Math.random() * ARENA.w : wrapX(x),
       y: y ?? m + Math.random() * (ARENA.h - m * 2),
       value: roll.value,
       hue: roll.kind === "gold" ? 48 : hue ?? Math.floor(Math.random() * 360),
@@ -66,11 +66,11 @@ export class World {
     let best: Pt = { x: ARENA.w / 2, y: ARENA.h / 2 };
     let bestD = -1;
     for (let i = 0; i < 25; i++) {
-      const p = { x: 200 + Math.random() * (ARENA.w - 400), y: 200 + Math.random() * (ARENA.h - 400) };
+      const p = { x: Math.random() * ARENA.w, y: 200 + Math.random() * (ARENA.h - 400) };
       let d = Infinity;
       for (const s of this.snakes) {
         if (!s.alive) continue;
-        for (let j = 0; j < s.points.length; j += 4) d = Math.min(d, Math.hypot(s.points[j].x - p.x, s.points[j].y - p.y));
+        for (let j = 0; j < s.points.length; j += 4) d = Math.min(d, Math.hypot(wrapDx(s.points[j].x - p.x), s.points[j].y - p.y));
       }
       if (d > bestD) { bestD = d; best = p; }
     }
@@ -84,7 +84,7 @@ export class World {
     for (const s of this.snakes) {
       if (!s.alive) continue;
       // Very big snakes shrink slowly, so nobody stays on top forever.
-      if (s.mass > 150) s.mass -= s.mass * 0.00015;
+      if (s.mass > 150) s.mass -= (s.mass - 150) * 0.0006;
       s.step(drop);
     }
 
@@ -92,7 +92,7 @@ export class World {
       if (!s.alive) continue;
       const h = s.head;
       const r = s.radius;
-      if (h.x < r || h.y < r || h.x > ARENA.w - r || h.y > ARENA.h - r) this.kill(s, null, false);
+      if (h.y < r || h.y > ARENA.h - r) this.kill(s, null, false);
     }
     this.eatPellets();
     this.collide();
@@ -114,7 +114,7 @@ export class World {
       const pull = r + 28;
       for (let i = this.pellets.length - 1; i >= 0; i--) {
         const p = this.pellets[i];
-        const dx = h.x - p.x;
+        const dx = wrapDx(h.x - p.x);
         const dy = h.y - p.y;
         const d2 = dx * dx + dy * dy;
         if (d2 > pull * pull) continue;
@@ -129,7 +129,7 @@ export class World {
           }
         } else {
           const d = Math.sqrt(d2);
-          p.x += (dx / d) * 2.5;
+          p.x = wrapX(p.x + (dx / d) * 2.5);
           p.y += (dy / d) * 2.5;
         }
       }
@@ -154,7 +154,7 @@ export class World {
       for (const b of alive) {
         if (a === b || !b.alive) continue;
         const reach = b.points.length * b.spacing + b.radius + a.radius;
-        const dx = a.head.x - b.head.x;
+        const dx = wrapDx(a.head.x - b.head.x);
         const dy = a.head.y - b.head.y;
         if (dx * dx + dy * dy > reach * reach) continue;
         if (hitsBody(a.head, a.radius, b.points, b.radius)) { this.kill(a, b, false); break; }

@@ -1,7 +1,8 @@
+import { wrapDx } from "./arena";
 import type { Pt } from "./snake";
 
 /** Share of the loser's mass the winner of a head-on bump swallows. */
-export const EAT_SHARE = 0.5;
+export const EAT_SHARE = 0.25;
 /** Share of a dead snake's mass left behind as pellets. */
 export const DROP_SHARE = 1;
 
@@ -16,7 +17,7 @@ export function headOnWinner(massA: number, massB: number): HeadOnResult {
 }
 
 export function circlesTouch(a: Pt, ar: number, b: Pt, br: number): boolean {
-  const dx = a.x - b.x;
+  const dx = wrapDx(a.x - b.x);
   const dy = a.y - b.y;
   const r = ar + br;
   return dx * dx + dy * dy < r * r;

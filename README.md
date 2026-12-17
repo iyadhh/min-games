@@ -15,7 +15,8 @@ The root page (`index.html`, `src/hub.ts`) is the menu. Each game has its own pa
 ## Noodle Rumble rules
 - One finger steers: the snake turns toward your finger. A second finger or the ⚡ button boosts (costs a little length).
 - Eat glowing dots to grow longer and thicker.
-- Head to head, the longer snake swallows the shorter one. Running your head into another snake's body or a wall ends your game. Dead snakes turn into food.
+- The arena is endless left and right (it wraps around); only the top and bottom are walls.
+- Head to head, the longer snake swallows the shorter one. Running your head into another snake's body or the top/bottom wall ends your game. Dead snakes turn into rich food.
 
 ## Deep Bite rules
 - Swim toward your finger; ⚡ (or a second finger) dashes, then recharges.

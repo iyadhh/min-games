@@ -1,4 +1,5 @@
 import { boostButton, drawBoostButton, drawMenuButton } from "../shared/ui";
+import { wrapX } from "./arena";
 import { ARENA, type World } from "./world";
 
 const FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
@@ -40,7 +41,7 @@ export function drawHud(ctx: CanvasRenderingContext2D, world: World, w: number, 
     ctx.fillStyle = s.isPlayer ? "#ffd166" : "rgba(255,255,255,0.45)";
     const size = s.isPlayer ? 4 : 2 + Math.min(3, s.mass / 80);
     ctx.beginPath();
-    ctx.arc(mx + (s.head.x / ARENA.w) * mw, my + (s.head.y / ARENA.h) * mh, size, 0, Math.PI * 2);
+    ctx.arc(mx + (wrapX(s.head.x) / ARENA.w) * mw, my + (s.head.y / ARENA.h) * mh, size, 0, Math.PI * 2);
     ctx.fill();
   }
 

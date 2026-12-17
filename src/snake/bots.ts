@@ -1,7 +1,7 @@
 import type { Snake } from "./snake";
 import { wrapAngle } from "./snake";
 import type { World } from "./world";
-import { ARENA } from "./arena";
+import { ARENA, wrapDx } from "./arena";
 
 /** Bots leave a new player alone for 4 seconds. */
 export const GRACE_TICKS = 240;
@@ -12,15 +12,15 @@ function danger(bot: Snake, world: World, x: number, y: number): number {
   const r = bot.radius;
   const m = r + 25;
   let d = 0;
-  if (x < m || y < m || x > ARENA.w - m || y > ARENA.h - m) d += 10;
+  if (y < m || y > ARENA.h - m) d += 10;
   for (const s of world.snakes) {
     if (s === bot || !s.alive) continue;
     const reach = s.points.length * s.spacing + 200;
-    if (Math.abs(s.head.x - x) > reach || Math.abs(s.head.y - y) > reach) continue;
+    if (Math.abs(wrapDx(s.head.x - x)) > reach || Math.abs(s.head.y - y) > reach) continue;
     const near = s.radius + r + 14;
     for (let i = 0; i < s.points.length; i += 2) {
       const p = s.points[i];
-      const dx = p.x - x;
+      const dx = wrapDx(p.x - x);
       const dy = p.y - y;
       if (dx * dx + dy * dy < near * near) { d += i < 3 && s.mass < bot.mass ? 0 : 5; break; }
     }
@@ -58,7 +58,7 @@ export function think(bot: Snake, world: World): void {
   for (const s of world.snakes) {
     if (s === bot || !s.alive) continue;
     if (s.isPlayer && world.tick - world.playerSpawnTick < GRACE_TICKS) continue;
-    const dx = s.head.x - h.x;
+    const dx = wrapDx(s.head.x - h.x);
     const dy = s.head.y - h.y;
     const d = Math.hypot(dx, dy);
     if (s.mass > bot.mass * 1.1 && d < 160) {
@@ -76,7 +76,7 @@ export function think(bot: Snake, world: World): void {
   bot.boosting = false;
   let bestFood = -1;
   for (const p of world.pellets) {
-    const dx = p.x - h.x;
+    const dx = wrapDx(p.x - h.x);
     const dy = p.y - h.y;
     if (Math.abs(dx) > 250 || Math.abs(dy) > 250) continue;
     const ahead = Math.cos(wrapAngle(Math.atan2(dy, dx) - bot.angle));

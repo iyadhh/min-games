@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0d0b26" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="apple-touch-icon" href="../icons/dash-icon-192.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <title>Pulse Dash</title>
+  <link rel="stylesheet" href="/src/dash/style.css" />
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <section id="menu" class="overlay">
+    <header class="top">
+      <a class="icon-btn" href="../" aria-label="Back to the games">🏠</a>
+      <h1>Pulse Dash</h1>
+      <button class="icon-btn" id="mute" aria-label="Sound">🔊</button>
+    </header>
+    <div class="levels" id="levels"></div>
+    <label class="practice"><input type="checkbox" id="practice" /> <span>Practice mode <small>(tap 🚩 to save a checkpoint)</small></span></label>
+    <div class="style">
+      <div class="label">Your cube</div>
+      <div class="swatches" id="colors"></div>
+      <div class="swatches" id="faces"></div>
+    </div>
+  </section>
+
+  <section id="pause" class="overlay dim" hidden>
+    <div class="card">
+      <h2 id="pause-title">Paused</h2>
+      <p id="pause-sub"></p>
+      <button class="btn primary" id="resume">▶ Keep playing</button>
+      <button class="btn" id="restart">↺ Restart</button>
+      <button class="btn" id="to-levels">☰ Levels</button>
+      <a class="btn" href="../">🏠 Games</a>
+    </div>
+  </section>
+
+  <section id="done" class="overlay dim" hidden>
+    <div class="card">
+      <h2>Level complete! 🎉</h2>
+      <p class="big" id="done-name"></p>
+      <p id="done-stats"></p>
+      <button class="btn primary" id="next">Next level ▶</button>
+      <button class="btn" id="again">↺ Play again</button>
+      <button class="btn" id="done-levels">☰ Levels</button>
+    </div>
+  </section>
+
+  <script type="module" src="/src/dash/main.ts"></script>
+</body>
+</html>

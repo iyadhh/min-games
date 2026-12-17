@@ -12,6 +12,7 @@ export default defineConfig({
         snake: resolve(__dirname, "snake/index.html"),
         shark: resolve(__dirname, "shark/index.html"),
         rocket: resolve(__dirname, "rocket/index.html"),
+        dash: resolve(__dirname, "dash/index.html"),
       },
     },
   },

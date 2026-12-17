@@ -9,6 +9,7 @@ Live: https://iyadhh.github.io/min-games/ (install this one page to get every ga
 | Noodle Rumble: eat, grow, swallow smaller snakes | `/snake/` | `src/snake/` |
 | Deep Bite: shark eats smaller fish, from the shallows to the deep | `/shark/` | `src/shark/` |
 | Star Hopper: build a staged rocket, fly to the Moon, planets and the Sun | `/rocket/` | `src/rocket/` |
+| Pulse Dash: one-tap rhythm runner (jump, flip, fly) | `/dash/` | `src/dash/` |
 
 The root page (`index.html`, `src/hub.ts`) is the menu. Each game has its own page, manifest (`public/<game>/manifest.webmanifest`) and icons, so each can be added to the home screen on its own. One service worker at the root caches everything.
 
@@ -41,6 +42,13 @@ Shared code (sound, buttons/overlays, finger input, offline) lives in `src/share
 - `npm install`, `npm run dev -- --host` (play on the phone over Wi‑Fi)
 - `npm test`, `npm run build`
 - Push to `main` → GitHub Actions tests, builds and deploys to Pages.
+
+## Pulse Dash rules
+- Hold or tap anywhere to jump (holding keeps jumping on every landing). Spikes and block sides crash you; the attempt restarts at once.
+- Yellow pads launch you high; yellow rings give an extra jump if you tap while touching them; blue portals flip gravity (yellow flip back); pink portals switch to flying (hold to rise), green back to the cube; orange/blue/green arrows change speed.
+- 3 levels (Neon Steps, Gravity Garden, Sky Circuit) unlock in order, then Endless (random pieces, getting harder). Practice mode adds 🚩 checkpoints.
+- Levels are built from pieces in `src/dash/chunks.ts`; `src/dash/levels.test.ts` runs a bot that must finish every level, so impossible jumps can't ship. `dash/?demo` plays a level by itself with the bot's inputs.
+- Music is an original beat made live in the browser (`src/dash/music.ts`).
 
 ## Versions
 Each game card on the menu shows a small version label (`<span class="ver">v2</span>` in `index.html`). Bump a game's number when you ship a change to it.

@@ -19,7 +19,7 @@ export function newProgress(): Progress {
   return {
     coins: 0,
     unlocked: ["nose", "tankS", "spark", "decoupler"],
-    levels: { nose: 1, tanks: 1, spark: 1, thunder: 1, titan: 1, nova: 1, ion: 1, boosters: 1 },
+    levels: { nose: 1, tanks: 1, spark: 1, thunder: 1, titan: 1, nova: 1, plasma: 1, ion: 1, fusion: 1, boosters: 1 },
     stages: 1,
     design: starterDesign(),
     bestP: 0,

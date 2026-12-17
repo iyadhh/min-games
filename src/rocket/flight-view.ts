@@ -1,14 +1,16 @@
+import { safeInsets } from "../shared/safe";
 import { inRect, type Rect } from "../shared/ui";
 import type { Design, Levels } from "./design";
-import { flightSpec } from "./design";
+import { bareDesign, flightSpec } from "./design";
 import { DESTINATIONS, FINAL_P, formatKm, kmAt, nextDestination, type Destination } from "./destinations";
 import { drawRocket, layout } from "./draw-rocket";
 import { Flight, type StageResult } from "./flight";
 import { Backdrop, visualSpeed } from "./flight-backdrop";
+import { drawChute, drawVapourCone } from "./flight-fx";
 
 const FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
 interface Smoke { x: number; y: number; r: number; life: number; vy: number; vx: number; }
-interface Falling { design: Design; x: number; y: number; vy: number; vx: number; rot: number; spin: number; life: number; }
+interface Falling { design: Design; x: number; y: number; vy: number; vx: number; rot: number; spin: number; life: number; chute: boolean; }
 interface Note { text: string; sub: string; life: number; color: string; }
 
 export class FlightScene {
@@ -30,13 +32,26 @@ export class FlightScene {
   onStage: (r: StageResult) => void = () => {};
   onReach: (d: Destination, first: boolean) => void = () => {};
   onBoom: () => void = () => {};
+  onWarp: () => void = () => {};
+  private warpFlash = 0;
+  private warpSeen = false;
 
   constructor(public design: Design, levels: Levels, private visited: string[], private w: number, private h: number) {
     this.flight = new Flight(flightSpec(design, levels));
     this.boostersWere = this.flight.boostersOn;
-    this.base = h * 0.66;
-    this.scale = Math.min(2.4, (h * 0.42) / (-layout(design).top + 20));
+    this.base = h * 0.64;
+    this.scale = this.fitScale(0);
     this.back = new Backdrop(w, h, this.base);
+  }
+
+  /** Fits the rocket (from `stage` up) into ~34% of the height and ~45% of the width, never above 1.5×. */
+  private fitScale(stage: number): number {
+    const lay = layout(this.design, stage);
+    let minX = 0;
+    let maxX = 0;
+    for (const b of lay.blocks) { minX = Math.min(minX, b.x); maxX = Math.max(maxX, b.x + b.w); }
+    const wide = Math.max(60, maxX - minX);
+    return Math.min(1.5, (this.h * 0.34) / (-lay.top + 30), (this.w * 0.45) / wide);
   }
 
   /** Altitude in km, continuous from the pad into deep space. */
@@ -45,9 +60,9 @@ export class FlightScene {
   get stageButton(): Rect | null {
     const f = this.flight;
     if (this.countdown > 0 || !f.canStage || f.stageFuel > 0.25) return null;
-    return { x: this.w / 2 - 105, y: this.h - 132, w: 210, h: 68 };
+    return { x: this.w / 2 - 105, y: this.h - 132 - safeInsets().bottom, w: 210, h: 68 };
   }
-  get fastButton(): Rect { return { x: this.w - 70, y: this.h - 126, w: 56, h: 56 }; }
+  get fastButton(): Rect { return { x: this.w - 70, y: this.h - 126 - safeInsets().bottom, w: 56, h: 56 }; }
 
   tap(x: number, y: number): void {
     const sb = this.stageButton;
@@ -60,9 +75,10 @@ export class FlightScene {
     const i = f.stage;
     const r = f.stageNow();
     const d = this.design;
+    const chute = i === 0 && d.parachute;
     this.falling.push({
-      design: { stages: [d.stages[i]], nose: null, fins: i === 0 && d.fins, boosters: null, shield: false, solar: false, scanner: false },
-      x: this.w / 2, y: this.base, vy: 0.5, vx: (Math.random() - 0.5) * 0.8, rot: 0, spin: (Math.random() - 0.5) * 0.05, life: 1,
+      design: bareDesign({ stages: [d.stages[i]], fins: i === 0 && d.fins, parachute: chute }),
+      x: this.w / 2, y: this.base, vy: 0.5, vx: (Math.random() - 0.5) * 0.8, rot: 0, spin: chute ? 0 : (Math.random() - 0.5) * 0.05, life: 1, chute,
     });
     this.notes.push(r === "perfect" ? { text: "PERFECT STAGE!", sub: "Bonus coins", life: 1, color: "#4ade80" }
       : r === "early" ? { text: "Too early!", sub: "Fuel thrown away", life: 1, color: "#fbbf24" }
@@ -82,18 +98,28 @@ export class FlightScene {
     if (this.countdown > 0) { this.countdown -= dt; return; }
     if (f.done) this.doneFor += dt;
     f.step(dt * this.timeScale(), dt);
+    if (f.spec.autopilot && f.canStage && f.fuel[f.stage] === 0 && !(f.spec.stages[f.stage].spaceOnly && !f.inSpace)) this.doStage();
+    if (f.warpedAt !== null && !this.warpSeen) {
+      this.warpSeen = true;
+      this.warpFlash = 1;
+      this.notes.push({ text: "⚡ WARP! ⚡", sub: "Warp core fired", life: 1.4, color: "#c7b8ff" });
+      this.onWarp();
+    }
+    this.warpFlash = Math.max(0, this.warpFlash - dt * 0.8);
     this.back.update(dt * (this.fast ? 1.6 : 1), f.v);
 
     if (this.boostersWere && !f.boostersOn) {
       this.boostersWere = false;
       this.falling.push({
-        design: { stages: [{ engine: null, tanks: [] }], nose: null, fins: false, boosters: this.design.boosters, shield: false, solar: false, scanner: false },
-        x: this.w / 2, y: this.base, vy: 0.5, vx: 0, rot: 0, spin: 0.01, life: 1,
+        design: bareDesign({ stages: [{ engine: null, tanks: [] }], boosters: this.design.boosters }),
+        x: this.w / 2, y: this.base, vy: 0.5, vx: 0, rot: 0, spin: 0.01, life: 1, chute: false,
       });
     }
     if (!this.boomDone && !f.inSpace && f.v > 343) { this.boomDone = true; this.boom = 1; this.onBoom(); }
     this.boom = Math.max(0, this.boom - dt * 0.9);
     this.solarOpen = f.inSpace ? Math.min(1, this.solarOpen + dt) : 0;
+    // After a stage drops, the smaller rocket eases to a slightly bigger size.
+    this.scale += (this.fitScale(f.stage) - this.scale) * Math.min(1, dt * 1.5);
 
     for (const d of f.reached) {
       if (this.seen.has(d.id)) continue;
@@ -110,7 +136,7 @@ export class FlightScene {
     for (const s of this.smoke) { s.y += s.vy; s.x += s.vx; s.r += 0.7; s.life -= 0.014; }
     this.smoke = this.smoke.filter((s) => s.life > 0 && s.y < this.h + 60);
     for (const b of this.falling) {
-      b.vy += f.inSpace ? 0.02 : 0.12 + vs / 4000;
+      b.vy += f.inSpace ? 0.02 : b.chute && b.y > this.base + 60 ? 0.05 + vs / 6000 : 0.12 + vs / 4000;
       b.y += b.vy;
       b.x += b.vx;
       b.rot += b.spin;
@@ -138,6 +164,7 @@ export class FlightScene {
       ctx.translate(b.x, b.y);
       ctx.rotate(b.rot);
       drawRocket(ctx, b.design, 0, 0, this.scale);
+      if (b.chute && !f.inSpace && b.y > this.base + 60) drawChute(ctx, layout(b.design).top * this.scale);
       ctx.restore();
     }
 
@@ -153,24 +180,23 @@ export class FlightScene {
       t,
     });
     if (this.boom > 0) this.drawBoom(ctx, x);
+    if (this.warpFlash > 0) {
+      ctx.fillStyle = `rgba(220,210,255,${this.warpFlash * 0.7})`;
+      ctx.fillRect(0, 0, w, h);
+    }
     this.drawHud(ctx, t);
   }
 
   /** Vapour cone when breaking the sound barrier. */
   private drawBoom(ctx: CanvasRenderingContext2D, x: number): void {
-    const top = this.base + layout(this.design, this.flight.stage).top * this.scale;
-    const a = this.boom;
-    ctx.fillStyle = `rgba(255,255,255,${0.55 * a})`;
-    ctx.beginPath();
-    ctx.moveTo(x, top + 10);
-    ctx.quadraticCurveTo(x - 90 * (1.4 - a), top + 70, x - 70 * (1.6 - a), top + 120);
-    ctx.lineTo(x + 70 * (1.6 - a), top + 120);
-    ctx.quadraticCurveTo(x + 90 * (1.4 - a), top + 70, x, top + 10);
-    ctx.fill();
+    drawVapourCone(ctx, x, this.base + layout(this.design, this.flight.stage).top * this.scale, this.boom);
   }
 
   private drawHud(ctx: CanvasRenderingContext2D, t: number): void {
-    const { w, h } = this;
+    const { w } = this;
+    const ins = safeInsets();
+    const T = ins.top;
+    const h = this.h - ins.bottom;
     const f = this.flight;
     const txt = (s: string, x: number, y: number, font: string, color = "#fff", align: CanvasTextAlign = "left") => {
       ctx.font = font;
@@ -185,16 +211,16 @@ export class FlightScene {
       const n = Math.ceil(this.countdown - 0.2);
       txt(n > 0 ? String(n) : "LIFTOFF!", w / 2, h * 0.33, `900 ${n > 0 ? 84 : 50}px ${FONT}`, "#fff", "center");
     }
-    txt(formatKm(kmAt(f.p)), 16, 46, `900 30px ${FONT}`);
+    txt(formatKm(kmAt(f.p)), 16, 46 + T, `900 30px ${FONT}`);
     const speed = !f.inSpace && f.v > 60 ? `${Math.round(f.v)} m/s · Mach ${(f.v / 343).toFixed(1)}` : `${Math.round(f.v)} m/s`;
-    txt(speed, 16, 70, `700 14px ${FONT}`, "rgba(255,255,255,0.9)");
+    txt(speed, 16, 70 + T, `700 14px ${FONT}`, "rgba(255,255,255,0.9)");
     const next = nextDestination(f.maxP);
-    if (next) txt(`Next: ${next.emoji} ${next.name}`, 16, 92, `700 14px ${FONT}`, "#ffd166");
-    if (this.fast) txt("⏩ ×3", 16, 114, `800 13px ${FONT}`, "#9ad1ff");
+    if (next) txt(`Next: ${next.emoji} ${next.name}`, 16, 92 + T, `700 14px ${FONT}`, "#ffd166");
+    if (this.fast) txt("⏩ ×3", 16, 114 + T, `800 13px ${FONT}`, "#9ad1ff");
 
     // route bar
     const x = w - 18;
-    const top = 70;
+    const top = 70 + T;
     const bottom = h - 175;
     const yOf = (p: number) => bottom - (Math.min(p, FINAL_P) / FINAL_P) * (bottom - top);
     ctx.strokeStyle = "rgba(255,255,255,0.3)";

@@ -65,13 +65,14 @@ export class World {
   get frenzy(): boolean { return this.powers.has("frenzy"); }
   get dashCharge(): number { return 1 - this.dashCd / DASH_COOLDOWN; }
 
-  step(target: number | null, wantDash: boolean): void {
+  /** `push` is how hard the joystick is pushed (0..1): a gentle push swims slowly. */
+  step(target: number | null, wantDash: boolean, push = 1): void {
     this.tick++;
     this.time += 1000 / 60;
     this.powers.step();
     for (const t of ["invuln", "slow", "dash", "dashCd"] as const) if (this[t] > 0) this[t]--;
     this.shake *= 0.85;
-    this.movePlayer(target, wantDash);
+    this.movePlayer(target, wantDash, push);
     // Nothing hunts you in the first 3 seconds.
     const chase = this.alive && !this.demo && this.tick > 180 ? this.player : null;
     for (const f of this.fish) {
@@ -85,7 +86,7 @@ export class World {
     this.stepEffects();
   }
 
-  private movePlayer(target: number | null, wantDash: boolean): void {
+  private movePlayer(target: number | null, wantDash: boolean, push: number): void {
     const p = this.player;
     if (!this.alive) return;
     if (this.demo) target = Math.atan2(Math.sin(this.tick / 140) * 0.6, Math.cos(this.tick / 400));
@@ -98,7 +99,7 @@ export class World {
         this.dashCd = DASH_COOLDOWN;
         for (let i = 0; i < 8; i++) this.addBubble(p.x, p.y, 2 + Math.random() * 4);
       }
-      const speed = BASE_SPEED * (1 + this.evolution * 0.06) * (this.powers.has("speed") ? 1.4 : 1) * (this.slow > 0 ? 0.6 : 1) * (this.dash > 0 ? 2.2 : 1);
+      const speed = BASE_SPEED * (1 + this.evolution * 0.06) * (this.powers.has("speed") ? 1.4 : 1) * (this.slow > 0 ? 0.6 : 1) * (this.dash > 0 ? 2.2 : 1) * (this.dash > 0 ? 1 : 0.35 + 0.65 * push);
       p.steer(target ?? p.heading, target === null ? speed * 0.4 : speed, this.dash > 0 ? 0.25 : 0.1);
     }
     const wasUnder = p.y >= 0;

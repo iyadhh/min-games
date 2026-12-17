@@ -4,8 +4,8 @@ import { drawPart } from "./draw-parts";
 
 export const CORE_W = 40;
 const H: Partial<Record<PartId, number>> = {
-  spark: 22, thunder: 26, titan: 32, nova: 24, ion: 20,
-  tankS: 24, tankM: 38, tankL: 56, tankXL: 78,
+  spark: 22, thunder: 26, titan: 32, nova: 24, plasma: 26, ion: 20, fusion: 34,
+  tankS: 24, tankM: 38, tankL: 56, tankXL: 78, tankXXL: 104,
   decoupler: 8, nose: 36, aeroNose: 52, shield: 9,
 };
 export const STAGE_COLORS = ["#e63946", "#3a86ff", "#2a9d8f", "#f4a261", "#9b5de5"];
@@ -28,7 +28,7 @@ export function layout(d: Design, from = 0): Layout {
     const bottom = y;
     if (s.engine) {
       const eh = H[s.engine]!;
-      const ew = s.engine === "titan" ? CORE_W + 10 : CORE_W;
+      const ew = s.engine === "titan" || s.engine === "fusion" ? CORE_W + 10 : CORE_W;
       blocks.push({ placed: { kind: "engine", stage: i }, part: s.engine, stage: i, x: -ew / 2, y: y - eh, w: ew, h: eh });
       y -= eh;
     } else y -= 12;
@@ -38,6 +38,10 @@ export function layout(d: Design, from = 0): Layout {
       y -= th;
     });
     if (s.tanks.length === 0) y -= 20;
+    if (s.side) {
+      const tankBottom = bottom - (s.engine ? H[s.engine]! : 12);
+      blocks.push({ placed: { kind: "side", stage: i }, part: "sideTanks", stage: i, x: -CORE_W / 2 - 9, y: y + 4, w: CORE_W + 18, h: tankBottom - y - 4 });
+    }
     spans.push({ stage: i, top: y, bottom });
     if (i < d.stages.length - 1) {
       blocks.push({ placed: { kind: "decoupler", stage: i }, part: "decoupler", stage: i, x: -CORE_W / 2 - 2, y: y - H.decoupler!, w: CORE_W + 4, h: H.decoupler! });
@@ -55,13 +59,17 @@ export function layout(d: Design, from = 0): Layout {
     blocks.push({ placed: { kind: "nose" }, part: d.nose, stage: -1, x: -CORE_W / 2, y: y - nh, w: CORE_W, h: nh });
     y -= nh;
   }
+  if (d.autopilot && topSpan) blocks.push({ placed: { kind: "autopilot" }, part: "autopilot", stage: -1, x: -CORE_W / 2 - 12, y: topSpan.top - 6, w: 12, h: 18 });
+  if (d.warp && topSpan) blocks.push({ placed: { kind: "warp" }, part: "warp", stage: -1, x: -CORE_W / 2 - 5, y: (topSpan.top + topSpan.bottom) / 2 - 5, w: CORE_W + 10, h: 10 });
   if (d.scanner && topSpan) blocks.push({ placed: { kind: "scanner" }, part: "scanner", stage: -1, x: CORE_W / 2 - 4, y: topSpan.top - 2, w: 20, h: 20 });
   if (from === 0 && d.stages.length) {
     const s0 = spans[0];
+    if (d.parachute) blocks.push({ placed: { kind: "parachute" }, part: "parachute", stage: 0, x: -CORE_W / 2 - 11, y: s0.top + (s0.bottom - s0.top) * 0.35, w: 11, h: 16 });
     if (d.fins) blocks.push({ placed: { kind: "fins" }, part: "fins", stage: 0, x: -CORE_W / 2 - 16, y: -30, w: CORE_W + 32, h: 30 });
     if (d.boosters) {
       const bw = d.boosters === "heavyBoosters" ? 20 : 14;
-      blocks.push({ placed: { kind: "boosters" }, part: d.boosters, stage: 0, x: -CORE_W / 2 - bw - 8, y: s0.top + 10, w: CORE_W + (bw + 8) * 2, h: -s0.top - 10 });
+      const gap = d.stages[0].side ? 14 : 8;
+      blocks.push({ placed: { kind: "boosters" }, part: d.boosters, stage: 0, x: -CORE_W / 2 - bw - gap, y: s0.top + 10, w: CORE_W + (bw + gap) * 2, h: -s0.top - 10 });
     }
   }
   return { blocks, top: y, stageSpans: spans };
@@ -80,7 +88,7 @@ export interface DrawOpts {
   t?: number;
 }
 
-const BEHIND = new Set<PartId>(["fins", "boosters", "heavyBoosters", "solar"]);
+const BEHIND = new Set<PartId>(["fins", "boosters", "heavyBoosters", "solar", "sideTanks"]);
 
 /** Draws the rocket with its base centred at (cx, baseY), `scale` px per unit. */
 export function drawRocket(ctx: CanvasRenderingContext2D, d: Design, cx: number, baseY: number, scale: number, o: DrawOpts = {}): Layout {
@@ -91,8 +99,8 @@ export function drawRocket(ctx: CanvasRenderingContext2D, d: Design, cx: number,
   ctx.scale(scale, scale);
   const engine = d.stages[o.from ?? 0]?.engine;
   if (o.flame) {
-    const blue = engine === "ion" || engine === "nova";
-    const wide = engine === "titan" ? 1.3 : engine === "ion" ? 0.5 : 1;
+    const blue = engine === "ion" || engine === "nova" || engine === "plasma" || engine === "fusion";
+    const wide = engine === "titan" || engine === "fusion" ? 1.3 : engine === "ion" ? 0.5 : 1;
     flame(ctx, 0, 0, CORE_W * 0.55 * wide, (engine === "ion" ? 20 : 30) + 55 * o.flame * wide, t, blue);
   }
   const booster = lay.blocks.find((b) => b.part === "boosters" || b.part === "heavyBoosters");

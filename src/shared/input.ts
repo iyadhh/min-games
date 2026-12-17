@@ -1,8 +1,15 @@
+import { Joystick } from "./joystick";
 import { inRect, type Rect } from "./ui";
 
-/** One finger steers (toward the finger from the screen centre); a second finger or the ⚡ button boosts. */
+/**
+ * Touch: an invisible joystick — touch anywhere and drag to steer; a second finger or the ⚡ button boosts.
+ * Mouse: aim from the screen centre toward the cursor; hold a button to boost.
+ */
 export class Input {
   angle: number | null = null;
+  /** How far the stick is pushed, 0..1 (1 for the mouse). */
+  strength = 1;
+  private stick = new Joystick();
   private steerId: number | null = null;
   private boostIds = new Set<number>();
   private mouseDown = false;
@@ -21,12 +28,20 @@ export class Input {
 
   reset(): void {
     this.angle = null;
+    this.strength = 1;
     this.steerId = null;
     this.boostIds.clear();
     this.mouseDown = false;
   }
 
   private aim(e: PointerEvent): void {
+    if (e.pointerType !== "mouse") {
+      this.stick.move(e.clientX, e.clientY);
+      if (this.stick.angle !== null) this.angle = this.stick.angle;
+      this.strength = this.stick.strength;
+      return;
+    }
+    this.strength = 1;
     const w = this.canvas.clientWidth;
     const h = this.canvas.clientHeight;
     const dx = e.clientX - w / 2;
@@ -45,7 +60,8 @@ export class Input {
     if (onButton || this.steerId !== null) this.boostIds.add(e.pointerId);
     else {
       this.steerId = e.pointerId;
-      this.aim(e);
+      this.stick.start(e.clientX, e.clientY);
+      this.stick.angle = this.angle;
     }
   }
 
@@ -55,7 +71,10 @@ export class Input {
 
   private up(e: PointerEvent): void {
     if (e.pointerType === "mouse") this.mouseDown = false;
-    if (e.pointerId === this.steerId) this.steerId = null;
+    if (e.pointerId === this.steerId) {
+      this.steerId = null;
+      this.strength = 1; // keep swimming the last way at normal speed
+    }
     this.boostIds.delete(e.pointerId);
   }
 }

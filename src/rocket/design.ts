@@ -1,6 +1,7 @@
 import { boosterStats, engineStats, MASS, MAX_TANKS_PER_STAGE, noseDrag, PARTS, tankStats, type PartId, type UpgradeKey } from "./parts";
 
-export interface Stage { engine: PartId | null; tanks: PartId[]; }
+/** `side` = a pair of side tanks strapped to this stage. */
+export interface Stage { engine: PartId | null; tanks: PartId[]; side?: boolean; }
 /** stages[0] is the bottom stage, which fires first. */
 export interface Design {
   stages: Stage[];
@@ -10,18 +11,26 @@ export interface Design {
   shield: boolean;
   solar: boolean;
   scanner: boolean;
+  parachute: boolean;
+  autopilot: boolean;
+  warp: boolean;
 }
 
 export type Levels = Record<UpgradeKey, number>;
 /** Gadgets that are simply on or off. */
-export type Toggle = "fins" | "shield" | "solar" | "scanner";
+export type Toggle = "fins" | "shield" | "solar" | "scanner" | "parachute" | "autopilot" | "warp";
 
 export function starterDesign(): Design {
-  return { stages: [{ engine: "spark", tanks: ["tankS"] }], nose: "nose", fins: false, boosters: null, shield: false, solar: false, scanner: false };
+  return { stages: [{ engine: "spark", tanks: ["tankS"] }], nose: "nose", fins: false, boosters: null, shield: false, solar: false, scanner: false, parachute: false, autopilot: false, warp: false };
+}
+
+/** A design with nothing but the given parts (used for dropped stages). */
+export function bareDesign(over: Partial<Design>): Design {
+  return { ...starterDesign(), stages: [], nose: null, ...over };
 }
 
 export function cloneDesign(d: Design): Design {
-  return { ...d, stages: d.stages.map((s) => ({ engine: s.engine, tanks: [...s.tanks] })) };
+  return { ...d, stages: d.stages.map((s) => ({ engine: s.engine, tanks: [...s.tanks], side: !!s.side })) };
 }
 
 /** Upgrades older saves (when nose and boosters were true/false). */
@@ -44,6 +53,9 @@ export interface FlightSpec {
   shield: boolean;
   solar: boolean;
   scanner: boolean;
+  parachute: boolean;
+  autopilot: boolean;
+  warp: boolean;
 }
 
 const NO_ENGINE = { dry: 0, thrust: 0, ve: 1, vacuum: false, spaceOnly: false };
@@ -58,14 +70,21 @@ export function flightSpec(d: Design, levels: Levels): FlightSpec {
       dry += ts.dry;
       fuel += ts.fuel;
     }
+    if (s.side) {
+      const ts = tankStats("sideTanks", levels.tanks);
+      dry += ts.dry;
+      fuel += ts.fuel;
+    }
     if (i === 0 && d.fins) dry += MASS.fins;
+    if (i === 0 && d.parachute) dry += MASS.parachute;
     return { dry, fuel, thrust: e.thrust, ve: e.ve, vacuum: e.vacuum, spaceOnly: e.spaceOnly };
   });
   let dragArea = d.nose ? noseDrag(d.nose, levels.nose) : 2;
   if (d.fins) dragArea *= 0.8;
   if (d.boosters) dragArea += d.boosters === "heavyBoosters" ? 0.4 : 0.25;
   if (d.solar) dragArea += 0.05;
-  const top = (d.nose ? MASS[d.nose as "nose" | "aeroNose"] : 0) + (d.shield ? MASS.shield : 0) + (d.solar ? MASS.solar : 0) + (d.scanner ? MASS.scanner : 0);
+  if (d.stages[0]?.side) dragArea += 0.1;
+  const top = (d.nose ? MASS[d.nose as "nose" | "aeroNose"] : 0) + (d.shield ? MASS.shield : 0) + (d.solar ? MASS.solar : 0) + (d.scanner ? MASS.scanner : 0) + (d.autopilot ? MASS.autopilot : 0) + (d.warp ? MASS.warp : 0);
   return {
     stages,
     top,
@@ -74,6 +93,9 @@ export function flightSpec(d: Design, levels: Levels): FlightSpec {
     shield: d.shield,
     solar: d.solar,
     scanner: d.scanner,
+    parachute: d.parachute,
+    autopilot: d.autopilot,
+    warp: d.warp,
   };
 }
 
@@ -132,8 +154,13 @@ export function addPart(d: Design, part: PartId, stage: number, maxStages: numbe
     case "boosters": n.boosters = part; break;
     case "fins": n.fins = true; break;
     case "shield": n.shield = true; break;
-    case "solar": n.solar = true; break;
-    case "scanner": n.scanner = true; break;
+    case "side":
+      if (st.side) return { ok: false, reason: "This stage already has side tanks" };
+      st.side = true;
+      break;
+    case "solar": case "scanner": case "parachute": case "autopilot": case "warp":
+      n[PARTS[part].category as Toggle] = true;
+      break;
   }
   return { ok: true, design: n };
 }
@@ -143,6 +170,7 @@ export type Placed =
   | { kind: "tank"; stage: number; index: number }
   | { kind: "engine"; stage: number }
   | { kind: "decoupler"; stage: number }
+  | { kind: "side"; stage: number }
   | { kind: "nose" | "boosters" }
   | { kind: Toggle };
 
@@ -151,6 +179,7 @@ export function placedPart(d: Design, p: Placed): PartId {
     case "tank": return d.stages[p.stage].tanks[p.index];
     case "engine": return d.stages[p.stage].engine!;
     case "decoupler": return "decoupler";
+    case "side": return "sideTanks";
     case "nose": return d.nose!;
     case "boosters": return d.boosters!;
     default: return p.kind;
@@ -162,6 +191,7 @@ export function removePart(d: Design, p: Placed): Design {
   switch (p.kind) {
     case "tank": n.stages[p.stage].tanks.splice(p.index, 1); break;
     case "engine": n.stages[p.stage].engine = null; break;
+    case "side": n.stages[p.stage].side = false; break;
     // Removing a decoupler removes every stage above it.
     case "decoupler": n.stages.length = p.stage + 1; break;
     case "nose": n.nose = null; break;

@@ -1,4 +1,4 @@
-import { addPart, designStats, flightSpec, placedPart, problem, removePart, type Design, type Placed } from "./design";
+import { addPart, designStats, flightSpec, placedPart, problem, removePart, type Design, type Placed, type Toggle } from "./design";
 import { formatKm, kmAt, nextDestination, reachedAt } from "./destinations";
 import { partIcon } from "./draw-parts";
 import { drawRocket, layout, placedKey, CORE_W, type Layout } from "./draw-rocket";
@@ -123,8 +123,9 @@ export class Hangar {
     const d = this.drag;
     if (d?.over && !d.from) {
       const cat = PARTS[d.part].category;
-      const label = cat === "tank" || cat === "engine" ? `Drop on Stage ${(d.target ?? 0) + 1}` : cat === "decoupler" ? "Add a stage on top" : `Add ${PARTS[d.part].name}`;
-      drawDropTarget(ctx, this.lay, cat === "tank" || cat === "engine" ? d.target : null, this.cx, this.baseY, this.scale, label, t);
+      const onStage = cat === "tank" || cat === "engine" || cat === "side";
+      const label = onStage ? `Drop on Stage ${(d.target ?? 0) + 1}` : cat === "decoupler" ? "Add a stage on top" : `Add ${PARTS[d.part].name}`;
+      drawDropTarget(ctx, this.lay, onStage ? d.target : null, this.cx, this.baseY, this.scale, label, t);
     }
   }
 
@@ -220,7 +221,7 @@ export class Hangar {
     if (d.from) {
       const without = removePart(this.design, d.from);
       if (binned || d.from.kind === "decoupler") return this.commit(without, null, { text: `${PARTS[d.part].name} removed`, kind: "ok" });
-      if (d.from.kind === "tank" || d.from.kind === "engine") return this.place(without, d.part, this.stageAt(p.y));
+      if (d.from.kind === "tank" || d.from.kind === "engine" || d.from.kind === "side") return this.place(without, d.part, this.stageAt(p.y));
       return;
     }
     if (p.inside) this.place(this.design, d.part, this.stageAt(p.y));
@@ -238,6 +239,7 @@ export class Hangar {
   /** Where a tapped part goes: the first stage that needs it, else the top stage. */
   private smartStage(part: PartId): number {
     const st = this.design.stages;
+    if (PARTS[part].category === "side") return Math.max(0, st.findIndex((s) => !s.side));
     if (PARTS[part].category === "engine") {
       const i = st.findIndex((s) => !s.engine);
       return i >= 0 ? i : st.length - 1;
@@ -258,7 +260,8 @@ export class Hangar {
       cat === "tank" ? { kind: "tank", stage: s, index: n.stages[s].tanks.length - 1 }
       : cat === "engine" ? { kind: "engine", stage: s }
       : cat === "decoupler" ? { kind: "decoupler", stage: n.stages.length - 2 }
-      : cat === "nose" ? { kind: "nose" } : cat === "boosters" ? { kind: "boosters" } : { kind: cat as "fins" | "shield" | "solar" | "scanner" };
+      : cat === "side" ? { kind: "side", stage: s }
+      : cat === "nose" ? { kind: "nose" } : cat === "boosters" ? { kind: "boosters" } : { kind: cat as Toggle };
     this.commit(n, placedKey(key), null);
   }
 

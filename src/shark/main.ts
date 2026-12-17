@@ -85,7 +85,7 @@ function frame(t: number): void {
   const w = canvas.clientWidth;
   const h = canvas.clientHeight;
   while (acc >= STEP) {
-    world.step(state === "play" ? input.angle : null, state === "play" && input.boost);
+    world.step(state === "play" ? input.angle : null, state === "play" && input.boost, input.strength);
     acc -= STEP;
   }
   const p = world.player;

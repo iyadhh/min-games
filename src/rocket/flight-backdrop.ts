@@ -1,4 +1,5 @@
 import { DESTINATIONS } from "./destinations";
+import { artX, drawDestination } from "./space-art";
 
 const FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
 
@@ -18,7 +19,9 @@ function skyRgb(alt: number, p: number): number[] {
   for (let i = 1; i < stops.length; i++) {
     if (alt <= stops[i][0]) { c = mix(stops[i - 1][1], stops[i][1], (alt - stops[i - 1][0]) / (stops[i][0] - stops[i - 1][0])); break; }
   }
-  return p > 8 ? mix(c, [60, 22, 8], (p - 8) / 2) : c;
+  if (p > 8 && p <= 10.5) return mix(c, [60, 22, 8], Math.min(1, (p - 8) / 2) * (1 - Math.max(0, p - 10) * 2));
+  if (p > 15) return mix(c, [16, 8, 34], Math.min(1, (p - 15) / 5));
+  return c;
 }
 
 /** Visual scroll speed (px per second) for a real speed (m/s): always visible, never absurd. */
@@ -56,8 +59,8 @@ export class Backdrop {
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
     this.drawStars(ctx, alt, v);
-    if (p > 8) this.drawSunGlow(ctx, p);
-    this.drawPlanets(ctx, p);
+    if (p > 8 && p < 10.6) this.drawSunGlow(ctx, p);
+    this.drawPlanets(ctx, p, t);
     this.drawEarth(ctx, alt, t);
     this.drawClouds(ctx, alt, t);
     this.drawStreaks(ctx, alt, v);
@@ -203,7 +206,7 @@ export class Backdrop {
   }
 
   private drawSunGlow(ctx: CanvasRenderingContext2D, p: number): void {
-    const k = Math.min(1, (p - 8) / 2);
+    const k = Math.min(1, (p - 8) / 2) * (p > 10 ? Math.max(0, 1 - (p - 10) / 0.6) : 1);
     const g = ctx.createRadialGradient(this.w / 2, -this.h * 0.2, 10, this.w / 2, -this.h * 0.2, this.h * (0.6 + k));
     g.addColorStop(0, `rgba(255,220,120,${0.9 * k})`);
     g.addColorStop(1, "rgba(255,120,0,0)");
@@ -211,8 +214,8 @@ export class Backdrop {
     ctx.fillRect(0, 0, this.w, this.h);
   }
 
-  /** Planets grow as you approach and slide past beside the rocket. */
-  private drawPlanets(ctx: CanvasRenderingContext2D, p: number): void {
+  /** Planets and far places grow as you approach and slide past. */
+  private drawPlanets(ctx: CanvasRenderingContext2D, p: number, t: number): void {
     const { w, h, base } = this;
     const pxp = h * 0.55;
     DESTINATIONS.forEach((d, i) => {
@@ -222,41 +225,19 @@ export class Backdrop {
       const y = base - dist * pxp;
       const grow = dist > 0 ? 1 / (1 + dist * 1.4) : 1;
       const r = d.radius * grow;
-      if (y < -r * 2 || y > h + r * 2) return;
-      const x = d.id === "sun" ? w / 2 : i % 2 ? w * 0.22 : w * 0.78;
-      if (d.id === "sun") {
-        const glow = ctx.createRadialGradient(x, y, r * 0.5, x, y, r * 2.6);
-        glow.addColorStop(0, "rgba(255,220,120,0.9)");
-        glow.addColorStop(1, "rgba(255,120,0,0)");
-        ctx.fillStyle = glow;
-        ctx.fillRect(0, y - r * 2.6, w, r * 5.2);
-      }
-      const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
-      g.addColorStop(0, "#ffffff");
-      g.addColorStop(0.25, d.color);
-      g.addColorStop(1, "#0d0d12");
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fill();
-      if (d.id === "jupiter") {
-        ctx.strokeStyle = "rgba(120,60,30,0.35)";
-        ctx.lineWidth = Math.max(2, r * 0.06);
-        for (const k of [-0.4, 0, 0.35]) { ctx.beginPath(); ctx.moveTo(x - r * 0.95, y + k * r); ctx.lineTo(x + r * 0.95, y + k * r); ctx.stroke(); }
-      }
-      if (d.id === "saturn") {
-        ctx.strokeStyle = "rgba(240,220,170,0.8)";
-        ctx.lineWidth = Math.max(2, r * 0.08);
-        ctx.beginPath();
-        ctx.ellipse(x, y, r * 1.8, r * 0.45, -0.3, 0, Math.PI * 2);
-        ctx.stroke();
-      }
+      if (y < -r * 3 || y > h + r * 3) return;
+      const x = artX(d, i, w);
+      drawDestination(ctx, d, x, y, r, w, t);
       if (grow > 0.45) {
         ctx.fillStyle = "rgba(255,255,255,0.85)";
         ctx.font = `700 14px ${FONT}`;
         ctx.textAlign = "center";
-        ctx.fillText(d.name.replace("the ", ""), x, y + r + 20);
+        ctx.fillText(capitalise(d.name.replace(/^the /, "").replace(/^a /, "")), x, y + Math.min(r, 120) + 20);
       }
     });
   }
+}
+
+function capitalise(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
 }

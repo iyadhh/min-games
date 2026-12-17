@@ -1,3 +1,4 @@
+import { safeInsets } from "../shared/safe";
 import { boostButton, drawBoostButton, drawMenuButton } from "../shared/ui";
 import { POWER_ICON } from "./items";
 import { depthMeters, zoneAt, ZONE_LABEL } from "./ocean";
@@ -46,6 +47,9 @@ function drawThreats(ctx: CanvasRenderingContext2D, world: World, cam: Camera, w
 export function drawHud(ctx: CanvasRenderingContext2D, world: World, cam: Camera, w: number, h: number, t: number): void {
   const p = world.player;
   drawThreats(ctx, world, cam, w, h, t);
+  const { top: T, bottom: B } = safeInsets();
+  ctx.save();
+  ctx.translate(0, T);
   text(ctx, String(world.score), 16, 42, `800 30px ${FONT}`);
   const evo = world.evolution;
   text(ctx, EVOLUTIONS[evo].name, 16, 64, `700 14px ${FONT}`);
@@ -67,19 +71,20 @@ export function drawHud(ctx: CanvasRenderingContext2D, world: World, cam: Camera
   if (world.combo.active(world.time)) {
     const c = Math.min(world.combo.count, 5);
     const size = 22 + c * 4 + Math.sin(t / 80) * 2;
-    text(ctx, `x${c} COMBO`, w / 2, 100, `900 ${size}px ${FONT}`, ["#fff", "#fff", "#ffe066", "#ffb347", "#ff7b54", "#ff4d6d"][c]);
+    text(ctx, `x${c} COMBO`, w / 2, 165, `900 ${size}px ${FONT}`, ["#fff", "#fff", "#ffe066", "#ffb347", "#ff7b54", "#ff4d6d"][c]);
   }
 
+  ctx.restore();
   let x = 16;
   for (const k of ["magnet", "speed", "frenzy"] as const) {
     const left = world.powers.ticks[k];
     if (left <= 0) continue;
-    text(ctx, POWER_ICON[k], x + 14, h - 40, `24px ${FONT}`, "#fff", "center");
+    text(ctx, POWER_ICON[k], x + 14, h - 40 - B, `24px ${FONT}`, "#fff", "center");
     ctx.fillStyle = "rgba(255,255,255,0.8)";
-    ctx.fillRect(x, h - 30, (28 * left) / 480, 4);
+    ctx.fillRect(x, h - 30 - B, (28 * left) / 480, 4);
     x += 40;
   }
-  if (world.powers.shield) text(ctx, POWER_ICON.shield, x + 14, h - 40, `24px ${FONT}`, "#fff", "center");
+  if (world.powers.shield) text(ctx, POWER_ICON.shield, x + 14, h - 40 - B, `24px ${FONT}`, "#fff", "center");
 
   if (world.banner) {
     ctx.globalAlpha = Math.min(1, world.banner.life * 2);

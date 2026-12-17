@@ -1,3 +1,5 @@
+import { safeInsets } from "./safe";
+
 const FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
 
 export interface Rect { x: number; y: number; w: number; h: number; }
@@ -8,12 +10,13 @@ export function inRect(r: Rect | null, x: number, y: number): boolean {
 
 /** Bottom-right action button (boost / dash). */
 export function boostButton(w: number, h: number): Rect {
-  return { x: w - 96, y: h - 120, w: 80, h: 80 };
+  const s = safeInsets();
+  return { x: w - 96 - s.right, y: h - 120 - s.bottom, w: 80, h: 80 };
 }
 
 /** Top-centre pause/menu button. */
 export function menuButton(w: number): Rect {
-  return { x: w / 2 - 22, y: 10, w: 44, h: 44 };
+  return { x: w / 2 - 22, y: 10 + safeInsets().top, w: 44, h: 44 };
 }
 
 export function drawMenuButton(ctx: CanvasRenderingContext2D, w: number): void {

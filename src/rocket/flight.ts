@@ -1,16 +1,18 @@
 import type { FlightSpec } from "./design";
 import { DESTINATIONS, FINAL_P, SPACE_P, SUN_HEAT_P, type Destination } from "./destinations";
-import { SOLAR_DECAY } from "./parts";
+import { SOLAR_DECAY, WARP_DV, WARP_FROM_P } from "./parts";
 
 /** Space "drag" so coasting ends; progress per (m/s · s) in space. */
 export const SPACE_DECAY = 0.002;
 export const SPACE_GAIN = (2 * SPACE_DECAY) / 2200;
 const KARMAN_KM = 100;
+/** Past the Sun every step gets harder: progress slows by 1 / (1 + (p − 10) / DEEP_SPACE). */
+export const TUNING = { deepSpace: 4.5 };
 /** Staging within this many real seconds of a tank running dry is "perfect". */
 export const PERFECT_WINDOW = 1.2;
 
 export type StageResult = "perfect" | "early" | "late";
-export type EndReason = "fell" | "stopped" | "burned" | "sun";
+export type EndReason = "fell" | "stopped" | "burned" | "edge";
 
 export class Flight {
   t = 0;
@@ -31,6 +33,8 @@ export class Flight {
   reached: Destination[] = [];
   maxP = 0;
   dropped: { stage: number; at: number }[] = [];
+  /** Real time the warp core fired (null = not yet). */
+  warpedAt: number | null = null;
 
   constructor(public spec: FlightSpec) {
     this.fuel = spec.stages.map((s) => s.fuel);
@@ -111,10 +115,15 @@ export class Flight {
     } else {
       const decay = SPACE_DECAY * (this.spec.solar ? SOLAR_DECAY : 1);
       this.v = Math.max(0, this.v + (thrust / m - decay * this.v) * dt);
-      this.sp += SPACE_GAIN * this.v * dt;
-      if (this.v < 20 && !this.thrusting && !this.canStage) this.end("stopped");
-      if (this.sp >= SUN_HEAT_P && !this.spec.shield) this.end("burned");
-      if (this.sp >= FINAL_P) { this.sp = FINAL_P; this.end("sun"); }
+      this.sp += (SPACE_GAIN * this.v * dt) / (1 + Math.max(0, this.sp - 10) / TUNING.deepSpace);
+      const empty = !this.thrusting && !this.canStage;
+      if (this.spec.warp && this.warpedAt === null && empty && this.sp >= WARP_FROM_P) {
+        this.v += WARP_DV;
+        this.warpedAt = this.real;
+      }
+      if (this.v < 20 && empty) this.end("stopped");
+      if (this.sp >= SUN_HEAT_P && this.sp < SUN_HEAT_P + 0.6 && !this.spec.shield) this.end("burned");
+      if (this.sp >= FINAL_P) { this.sp = FINAL_P; this.end("edge"); }
     }
     this.maxP = Math.max(this.maxP, this.p);
     for (const d of DESTINATIONS) if (this.maxP >= d.p && !this.reached.includes(d)) this.reached.push(d);
@@ -127,7 +136,7 @@ export class Flight {
 }
 
 /** Flies a rocket to the end with perfect staging; used for estimates and tests. */
-export function simulate(spec: FlightSpec, maxSeconds = 4000): Flight {
+export function simulate(spec: FlightSpec, maxSeconds = 20000): Flight {
   const f = new Flight(spec);
   while (!f.done && f.t < maxSeconds) {
     if (f.canStage && f.fuel[f.stage] === 0) f.stageNow();

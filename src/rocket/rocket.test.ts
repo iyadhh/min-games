@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addPart, designStats, flightSpec, normaliseDesign, problem, removePart, starterDesign, type Design } from "./design";
-import { DESTINATIONS, kmAt, runCoins } from "./destinations";
+import { DESTINATIONS, formatKm, kmAt, runCoins } from "./destinations";
 import { Flight, PERFECT_WINDOW, simulate } from "./flight";
 import { upgradeCost } from "./parts";
 import { newProgress } from "./save";
@@ -127,5 +127,56 @@ describe("new parts", () => {
     expect(d.nose).toBe("nose");
     expect(d.boosters).toBe("boosters");
     expect(d.solar).toBe(false);
+  });
+});
+
+describe("beyond the Sun", () => {
+  it("the tour continues past the Sun to the edge of the universe", () => {
+    const ids = DESTINATIONS.map((d) => d.id);
+    expect(ids.indexOf("uranus")).toBeGreaterThan(ids.indexOf("sun"));
+    expect(ids[ids.length - 1]).toBe("edge");
+  });
+  it("far distances are shown in light-years", () => {
+    expect(formatKm(4.1e13)).toBe("4.33 light-years");
+    expect(formatKm(2.4e19)).toBe("2.5 million light-years");
+    expect(formatKm(4.4e23)).toBe("46.5 billion light-years");
+  });
+  it("with a heat shield you fly past the Sun instead of burning", () => {
+    const shielded = new Flight(flightSpec({ ...starterDesign(), shield: true }, L1));
+    shielded.h = 100; shielded.sp = 9.4; shielded.v = 9000;
+    while (!shielded.done) shielded.step(1, 0.02);
+    expect(shielded.endReason).toBe("stopped");
+    expect(shielded.maxP).toBeGreaterThan(10);
+  });
+});
+
+describe("late-game parts", () => {
+  const base: Design = { ...starterDesign(), fins: true, stages: [{ engine: "thunder", tanks: ["tankM", "tankM"] }, { engine: "spark", tanks: ["tankS"] }] };
+  const strong = { ...L1, thunder: 3 };
+  it("side tanks add fuel to a stage", () => {
+    const d = (addPart(base, "sideTanks", 1, 2) as { design: Design }).design;
+    expect(d.stages[1].side).toBe(true);
+    expect(addPart(d, "sideTanks", 1, 2).ok).toBe(false);
+    expect(flightSpec(d, L1).stages[1].fuel).toBeGreaterThan(flightSpec(base, L1).stages[1].fuel);
+  });
+  it("plasma beats nova on a top stage", () => {
+    const top = (engine: "nova" | "plasma"): Design => ({ ...base, stages: [base.stages[0], { engine, tanks: ["tankM"] }] });
+    expect(reach(top("plasma"), strong)).toBeGreaterThan(reach(top("nova"), strong));
+  });
+  it("the warp core fires past Saturn when the fuel runs out", () => {
+    const f = new Flight(flightSpec({ ...starterDesign(), warp: true, shield: true }, L1));
+    f.fuel[0] = 0; f.h = 100; f.sp = 8.7; f.v = 3000;
+    f.step(1, 0.02);
+    expect(f.warpedAt).not.toBeNull();
+    expect(f.v).toBeGreaterThan(7000);
+  });
+  it("parachute pays 15% more", () => {
+    expect(runCoins(4, 4, [], 0, 1.15).total).toBe(Math.round(runCoins(4, 4, [], 0).total * 1.15));
+  });
+  it("stages go up to 7", () => {
+    let d = starterDesign();
+    for (let i = 0; i < 6; i++) d = (addPart(d, "decoupler", 0, 7) as { design: Design }).design;
+    expect(d.stages).toHaveLength(7);
+    expect(addPart(d, "decoupler", 0, 7).ok).toBe(false);
   });
 });

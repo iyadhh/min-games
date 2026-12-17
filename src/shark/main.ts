@@ -1,3 +1,4 @@
+import { lockOrientation } from "../shared/orientation";
 import { Input } from "../shared/input";
 import { registerServiceWorker } from "../shared/pwa";
 import { blip, crunch, vibrate } from "../shared/sound";
@@ -127,3 +128,4 @@ function frame(t: number): void {
 }
 requestAnimationFrame(frame);
 registerServiceWorker("../");
+lockOrientation("portrait");

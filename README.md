@@ -44,7 +44,7 @@ Shared code (sound, buttons/overlays, finger input, offline) lives in `src/share
 - Push to `main` → GitHub Actions tests, builds and deploys to Pages.
 
 ## Pulse Dash rules
-- Hold or tap anywhere to jump (holding keeps jumping on every landing). Spikes and block sides crash you; the attempt restarts at once.
+- Played sideways (landscape): the game locks to landscape where the phone allows it, otherwise it waits with a "turn your phone sideways" hint. Hold or tap anywhere to jump (holding keeps jumping on every landing). Spikes and block sides crash you; the attempt restarts at once.
 - Yellow pads launch you high; yellow rings give an extra jump if you tap while touching them; blue portals flip gravity (yellow flip back); pink portals switch to flying (hold to rise), green back to the cube; orange/blue/green arrows change speed.
 - 3 levels (Neon Steps, Gravity Garden, Sky Circuit) unlock in order, then Endless (random pieces, getting harder). Practice mode adds 🚩 checkpoints.
 - Levels are built from pieces in `src/dash/chunks.ts`; `src/dash/levels.test.ts` runs a bot that must finish every level, so impossible jumps can't ship. `dash/?demo` plays a level by itself with the bot's inputs.

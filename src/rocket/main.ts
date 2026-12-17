@@ -1,3 +1,4 @@
+import { lockOrientation } from "../shared/orientation";
 import { registerServiceWorker } from "../shared/pwa";
 import { blip, crunch, vibrate } from "../shared/sound";
 import { formatKm, kmAt, reachedAt, runCoins } from "./destinations";
@@ -121,3 +122,4 @@ show("hangar");
 hangar.render();
 requestAnimationFrame(frame);
 registerServiceWorker("../");
+lockOrientation("portrait");

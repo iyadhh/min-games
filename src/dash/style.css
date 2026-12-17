@@ -39,3 +39,12 @@ canvas { display: block; width: 100vw; height: 100dvh; }
   font-size: 17px; font-weight: 800; text-decoration: none; cursor: pointer; }
 .btn.primary { background: linear-gradient(180deg, #ff6b9a, #ff2e63); }
 .btn[hidden] { display: none; }
+/* Pulse Dash is played sideways: two columns of levels, compact cards */
+@media (orientation: landscape) {
+  .overlay { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+  .levels { display: grid; grid-template-columns: 1fr 1fr; }
+  .lvl { padding: 10px 12px; }
+  .card { gap: 7px; padding: 16px; }
+  .card h2 { font-size: 22px; }
+  .btn { height: 42px; }
+}

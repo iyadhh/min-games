@@ -6,7 +6,13 @@ export const FACES = 4;
 
 export interface View { w: number; h: number; T: number; floorY: number; camX: number; }
 
-export function makeView(w: number, h: number, px: number): View {
+/** Sideways screens show the whole level height with a long view ahead; the player sits a quarter in. */
+export function makeView(w: number, h: number, px: number, top = 0, bottom = 0): View {
+  if (w > h) {
+    const floorY = h - Math.max(34, bottom + 24);
+    const T = Math.min((floorY - top - 74) / H, w / 12);
+    return { w, h, T, floorY, camX: px - (w / T) * 0.25 };
+  }
   const T = Math.min(w / 9.5, (h * 0.6) / H);
   return { w, h, T, floorY: Math.min(h * 0.72, h - 150), camX: px - 2.7 };
 }

@@ -1,3 +1,4 @@
+import { lockOrientation } from "../shared/orientation";
 import { registerServiceWorker } from "../shared/pwa";
 import { Game } from "./game";
 import { H, W } from "./layout";
@@ -76,3 +77,4 @@ function frame(t: number): void {
 }
 requestAnimationFrame(frame);
 registerServiceWorker("../");
+lockOrientation("portrait");

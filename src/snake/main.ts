@@ -1,3 +1,4 @@
+import { lockOrientation } from "../shared/orientation";
 import { registerServiceWorker } from "../shared/pwa";
 import { follow, targetScale, type Camera } from "./camera";
 import { Input } from "../shared/input";
@@ -141,3 +142,4 @@ function frame(t: number): void {
 }
 requestAnimationFrame(frame);
 registerServiceWorker("../");
+lockOrientation("portrait");

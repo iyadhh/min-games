@@ -1,3 +1,4 @@
+import { lockOrientation } from "../shared/orientation";
 import { registerServiceWorker } from "../shared/pwa";
 import { safeInsets } from "../shared/safe";
 import { blip, crunch, vibrate } from "../shared/sound";
@@ -66,6 +67,7 @@ function play(id: string): void {
   $("menu").hidden = true;
   $("done").hidden = true;
   $("pause").hidden = true;
+  lockOrientation("landscape");
   startAttempt(true);
 }
 
@@ -155,7 +157,9 @@ let acc = 0;
 function frame(t: number): void {
   const dt = Math.min(0.05, (t - last) / 1000);
   last = t;
-  if (state === "play") {
+  const upright = canvas.clientHeight > canvas.clientWidth;
+  if (state === "play" && upright) { acc = 0; holds = 0; }
+  else if (state === "play") {
     acc += dt;
     const hold = holds > 0 || keyHold;
     while (acc >= DT && state === "play") {
@@ -175,21 +179,46 @@ function frame(t: number): void {
   const h = canvas.clientHeight;
   const dpr = canvas.width / w;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const v = makeView(w, h, p.x);
+  const ins = safeInsets();
+  const v = makeView(w, h, p.x, ins.top, ins.bottom);
   drawWorld(ctx, v, lv, p, music.beatPhase(), t, attempt);
   if (state !== "dead") drawPlayer(ctx, v, p, COLORS[save.color], save.face);
   drawParticles(ctx, v, fx);
   if (flash > 0) { ctx.fillStyle = `rgba(255,255,255,${flash * 0.35})`; ctx.fillRect(0, 0, w, h); }
   if (state !== "menu") drawHud(w, h);
+  if (state === "play" && upright) drawRotateHint(w, h, t);
   requestAnimationFrame(frame);
+}
+
+/** Pulse Dash is played sideways: shown while the phone is upright (and the game waits). */
+function drawRotateHint(w: number, h: number, t: number): void {
+  ctx.fillStyle = "rgba(8,6,25,0.85)";
+  ctx.fillRect(0, 0, w, h);
+  ctx.save();
+  ctx.translate(w / 2, h * 0.42);
+  ctx.rotate(-Math.PI / 2 * Math.min(1, ((t / 1200) % 2)));
+  ctx.strokeStyle = "#fff";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.roundRect(-28, -48, 56, 96, 10);
+  ctx.stroke();
+  ctx.restore();
+  ctx.fillStyle = "#fff";
+  ctx.textAlign = "center";
+  ctx.font = "900 24px system-ui, sans-serif";
+  ctx.fillText("Turn your phone sideways", w / 2, h * 0.42 + 100);
+  ctx.font = "600 15px system-ui, sans-serif";
+  ctx.fillStyle = "rgba(255,255,255,0.8)";
+  ctx.fillText("Pulse Dash is played in landscape", w / 2, h * 0.42 + 126);
 }
 
 function drawHud(w: number, h: number): void {
   const T = safeInsets().top;
-  // progress bar
-  const bw = Math.min(260, w - 180);
-  const bx = (w - bw) / 2;
-  const by = 66 + T;
+  const wide = w > h;
+  // progress bar (beside the buttons when sideways)
+  const bw = wide ? Math.min(220, w * 0.26) : Math.min(260, w - 180);
+  const bx = wide ? w / 2 + 40 : (w - bw) / 2;
+  const by = wide ? 27 + T : 66 + T;
   ctx.fillStyle = "rgba(0,0,0,0.35)";
   ctx.fillRect(bx, by, bw, 10);
   ctx.fillStyle = "#7CFC9A";
@@ -198,10 +227,13 @@ function drawHud(w: number, h: number): void {
   ctx.fillStyle = "#fff";
   ctx.font = "800 14px system-ui, sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText(levelId === "endless" ? `${Math.floor(p.x)} m` : `${Math.floor(pct)}%`, w / 2, by + 28);
+  const label = levelId === "endless" ? `${Math.floor(p.x)} m` : `${Math.floor(pct)}%`;
+  if (wide) { ctx.textAlign = "left"; ctx.fillText(label, bx + bw + 10, by + 10); ctx.textAlign = "center"; }
+  else ctx.fillText(label, w / 2, by + 28);
   if (save.practice) {
     ctx.fillStyle = "#ffd60a";
-    ctx.fillText("PRACTICE", w / 2, by + 46);
+    if (wide) { ctx.textAlign = "right"; ctx.fillText("PRACTICE", w / 2 - 90, by + 10); ctx.textAlign = "center"; }
+    else ctx.fillText("PRACTICE", w / 2, by + 46);
     const f = flagButton();
     ctx.fillStyle = "rgba(255,255,255,0.18)";
     ctx.beginPath();
@@ -223,3 +255,4 @@ function drawHud(w: number, h: number): void {
 showMenu();
 requestAnimationFrame(frame);
 registerServiceWorker("../");
+lockOrientation("landscape");

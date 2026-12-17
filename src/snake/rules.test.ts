@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DROP_SHARE, deathPellets, headOnWinner, hitsBody } from "./rules";
+import { DROP_SHARE, deathPellets, headOnWinner, hitsBody, randomPelletValue } from "./rules";
 import { Snake, segmentCount, snakeRadius, START_MASS } from "./snake";
 
 const style = { name: "t", color: "#fff", stripe: "#000" };
@@ -48,8 +48,22 @@ describe("growth", () => {
   });
 });
 
+describe("food", () => {
+  it("mostly small dots, some bigger, rarely gold", () => {
+    expect(randomPelletValue(0.5).value).toBe(1);
+    expect(randomPelletValue(0.2).value).toBe(2);
+    expect(randomPelletValue(0.05).value).toBe(5);
+    expect(randomPelletValue(0.01)).toEqual({ value: 12, kind: "gold" });
+  });
+});
+
 describe("death", () => {
-  it("leaves most of the mass as pellets", () => {
+  it("remains of a dead snake are worth more than normal dots", () => {
+    const pts = Array.from({ length: 40 }, (_, i) => ({ x: i, y: 0 }));
+    const pellets = deathPellets(pts, 100, 0);
+    expect(pellets.every((p) => p.kind === "remains" && p.value > 2)).toBe(true);
+  });
+  it("leaves all of the mass as pellets", () => {
     const pts = Array.from({ length: 40 }, (_, i) => ({ x: i, y: 0 }));
     const pellets = deathPellets(pts, 90, 0);
     const total = pellets.reduce((t, p) => t + p.value, 0);

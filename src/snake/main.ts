@@ -45,8 +45,9 @@ function startGame(): void {
   input.reset();
   const me = world.player!;
   cam = { x: me.head.x, y: me.head.y, scale: targetScale(canvas.clientWidth, canvas.clientHeight, me.radius) };
-  world.onPlayerEat = () => {
-    if (performance.now() - eatSoundAt > 70) { blip(500 + Math.random() * 300, 0.05, 0.06); eatSoundAt = performance.now(); }
+  world.onPlayerEat = (value) => {
+    if (value >= 5) { blip(900 + value * 20, 0.12, 0.15); vibrate(value >= 10 ? 30 : 12); eatSoundAt = performance.now(); }
+    else if (performance.now() - eatSoundAt > 70) { blip(500 + Math.random() * 300, 0.05, 0.06); eatSoundAt = performance.now(); }
   };
   world.onPlayerKill = () => { blip(220, 0.25, 0.25); vibrate(40); };
   world.onPlayerDeath = (killer, swallowed) => {

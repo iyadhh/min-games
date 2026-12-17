@@ -37,7 +37,5 @@ function wander(f: Creature): void {
   const m = 80;
   if (f.y < m) f.wander = Math.PI / 2;
   else if (f.y > OCEAN.h - m) f.wander = -Math.PI / 2;
-  if (f.x < m) f.wander = 0;
-  else if (f.x > OCEAN.w - m) f.wander = Math.PI;
   f.steer(f.wander, f.kind === "golden" ? 1.8 : 1.2, 0.04);
 }

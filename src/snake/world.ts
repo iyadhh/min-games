@@ -1,5 +1,5 @@
 import { think } from "./bots";
-import { EAT_SHARE, circlesTouch, deathPellets, headOnWinner, hitsBody, pelletRadius, type Pellet } from "./rules";
+import { EAT_SHARE, circlesTouch, deathPellets, headOnWinner, hitsBody, pelletRadius, randomPelletValue, type Pellet } from "./rules";
 import { Snake, START_MASS, type Pt, type SnakeStyle } from "./snake";
 
 import { ARENA } from "./arena";
@@ -27,7 +27,7 @@ export class World {
   /** Called when the player swallows or traps another snake. */
   onPlayerKill: (victim: Snake) => void = () => {};
   onPlayerDeath: (killer: Snake | null, swallowed: boolean) => void = () => {};
-  onPlayerEat: () => void = () => {};
+  onPlayerEat: (value: number) => void = () => {};
   private nextId = 1;
 
   constructor(withPlayer: boolean) {
@@ -42,11 +42,13 @@ export class World {
 
   addPellet(x?: number, y?: number, value?: number, hue?: number): void {
     const m = 70;
+    const roll = value === undefined ? randomPelletValue() : { value, kind: "normal" as const };
     this.pellets.push({
       x: x ?? m + Math.random() * (ARENA.w - m * 2),
       y: y ?? m + Math.random() * (ARENA.h - m * 2),
-      value: value ?? (Math.random() < 0.1 ? 3 : 1),
-      hue: hue ?? Math.floor(Math.random() * 360),
+      value: roll.value,
+      hue: roll.kind === "gold" ? 48 : hue ?? Math.floor(Math.random() * 360),
+      kind: roll.kind,
     });
   }
 
@@ -121,7 +123,10 @@ export class World {
           s.grow(p.value);
           this.pellets[i] = this.pellets[this.pellets.length - 1];
           this.pellets.pop();
-          if (s.isPlayer) this.onPlayerEat();
+          if (s.isPlayer) {
+            this.onPlayerEat(p.value);
+            if (p.value >= 5) this.popups.push({ x: p.x, y: p.y - 14, text: `+${Math.round(p.value)}`, life: 0.7 });
+          }
         } else {
           const d = Math.sqrt(d2);
           p.x += (dx / d) * 2.5;

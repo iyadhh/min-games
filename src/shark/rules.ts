@@ -19,7 +19,9 @@ export function isDeadly(me: number, other: number, frenzy = false): boolean {
 
 /** Size after eating a fish of size `prey` (area grows, so big meals count more). */
 export function grownSize(size: number, prey: number): number {
-  return Math.sqrt(size * size + prey * prey * 0.35);
+  // Past Megalodon size, growth slows down so it never runs away.
+  const k = 0.12 * Math.min(1, 65 / size) ** 2;
+  return Math.sqrt(size * size + prey * prey * k);
 }
 
 export function biteScore(prey: number, zoneMult: number, combo: number): number {

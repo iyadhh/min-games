@@ -90,7 +90,7 @@ function frame(t: number): void {
   }
   const p = world.player;
   const scale = targetScale(w, h, p.size);
-  world.view = Math.hypot(w, h) / 2 / cam.scale;
+  world.view = { w: w / 2 / cam.scale, h: h / 2 / cam.scale };
   cam.x += (p.x - cam.x) * 0.15;
   cam.y += (Math.max(-h * 0.2 / cam.scale, Math.min(OCEAN.h + 120, p.y)) - cam.y) * 0.15;
   cam.scale += (scale - cam.scale) * 0.03;

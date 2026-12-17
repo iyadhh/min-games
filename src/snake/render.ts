@@ -80,15 +80,34 @@ export function renderWorld(ctx: CanvasRenderingContext2D, world: World, cam: Ca
   for (const p of world.pellets) {
     if (!visible(p.x, p.y)) continue;
     const pr = pelletRadius(p.value);
-    const pulse = 1 + 0.25 * Math.sin(t / 250 + p.hue);
-    ctx.fillStyle = `hsla(${p.hue},95%,65%,0.22)`;
+    const special = p.kind === "gold" || p.kind === "remains";
+    const pulse = 1 + (special ? 0.4 : 0.25) * Math.sin(t / (special ? 140 : 250) + p.hue + p.x);
+    ctx.fillStyle = p.kind === "gold" ? "rgba(255,215,0,0.35)" : `hsla(${p.hue},95%,65%,${special ? 0.35 : 0.22})`;
     ctx.beginPath();
-    ctx.arc(p.x, p.y, pr * 2.2 * pulse, 0, Math.PI * 2);
+    ctx.arc(p.x, p.y, pr * (special ? 2.8 : 2.2) * pulse, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = `hsl(${p.hue},95%,68%)`;
+    ctx.fillStyle = p.kind === "gold" ? "#ffd700" : `hsl(${p.hue},95%,${special ? 72 : 68}%)`;
     ctx.beginPath();
     ctx.arc(p.x, p.y, pr, 0, Math.PI * 2);
     ctx.fill();
+    if (special) {
+      ctx.fillStyle = "rgba(255,255,255,0.9)";
+      ctx.beginPath();
+      ctx.arc(p.x - pr * 0.3, p.y - pr * 0.3, pr * 0.35, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (p.kind === "gold") {
+      ctx.strokeStyle = "rgba(255,240,150,0.9)";
+      ctx.lineWidth = 1.5;
+      const a = t / 300 + p.x;
+      ctx.beginPath();
+      for (let k = 0; k < 4; k++) {
+        const ang = a + (k * Math.PI) / 2;
+        ctx.moveTo(p.x + Math.cos(ang) * pr * 1.4, p.y + Math.sin(ang) * pr * 1.4);
+        ctx.lineTo(p.x + Math.cos(ang) * pr * 2.3, p.y + Math.sin(ang) * pr * 2.3);
+      }
+      ctx.stroke();
+    }
   }
 
   const order = world.snakes.filter((s) => s.alive).sort((a, b) => Number(a.isPlayer) - Number(b.isPlayer));

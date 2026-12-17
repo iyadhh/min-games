@@ -3,7 +3,7 @@ import type { Pt } from "./snake";
 /** Share of the loser's mass the winner of a head-on bump swallows. */
 export const EAT_SHARE = 0.5;
 /** Share of a dead snake's mass left behind as pellets. */
-export const DROP_SHARE = 0.7;
+export const DROP_SHARE = 1;
 
 export type HeadOnResult = "a" | "b" | "both";
 
@@ -30,17 +30,27 @@ export function hitsBody(head: Pt, r: number, body: Pt[], bodyR: number): boolea
   return false;
 }
 
-export interface Pellet { x: number; y: number; value: number; hue: number; }
+/** "gold" = rare jackpot dot; "remains" = what a dead snake leaves behind. */
+export type PelletKind = "normal" | "gold" | "remains";
+export interface Pellet { x: number; y: number; value: number; hue: number; kind?: PelletKind; }
+
+/** A fresh food dot: mostly small, some bigger, rarely gold. */
+export function randomPelletValue(rand = Math.random()): { value: number; kind: PelletKind } {
+  if (rand < 0.02) return { value: 12, kind: "gold" };
+  if (rand < 0.1) return { value: 5, kind: "normal" };
+  if (rand < 0.3) return { value: 2, kind: "normal" };
+  return { value: 1, kind: "normal" };
+}
 
 /** Turns a dead snake into pellets laid along its body. */
 export function deathPellets(points: Pt[], mass: number, hue: number): Pellet[] {
-  const count = Math.max(1, Math.min(points.length, Math.ceil(mass / 3)));
+  const count = Math.max(1, Math.min(points.length, Math.ceil(mass / 5)));
   const step = points.length / count;
   const value = (mass * DROP_SHARE) / count;
   const out: Pellet[] = [];
   for (let i = 0; i < count; i++) {
     const p = points[Math.floor(i * step)];
-    out.push({ x: p.x + (Math.random() - 0.5) * 10, y: p.y + (Math.random() - 0.5) * 10, value, hue });
+    out.push({ x: p.x + (Math.random() - 0.5) * 10, y: p.y + (Math.random() - 0.5) * 10, value, hue, kind: "remains" });
   }
   return out;
 }

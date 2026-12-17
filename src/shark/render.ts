@@ -121,6 +121,8 @@ export function render(ctx: CanvasRenderingContext2D, world: World, cam: Camera,
     if (f.kind === "golden" && Math.random() < 0.5) world.addBubble(f.x + (Math.random() - 0.5) * f.size, f.y, 1.5);
   }
 
+  for (const g of world.gulps) drawFish(ctx, g, t, null, lw);
+
   for (const u of world.powerUps) {
     if (!seen(u.x, u.y, 40)) continue;
     const y = u.y + Math.sin(t / 400 + u.x) * 6;

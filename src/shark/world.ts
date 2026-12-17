@@ -4,7 +4,7 @@ import { POWER_NAME, Powers, type Krill, type PowerKind, type PowerUp } from "./
 import { MISSION_BONUS, newMissions, updateMissions, type Mission, type Stats } from "./missions";
 import { OCEAN, ZONE_MULT, depthMeters, zoneAt } from "./ocean";
 import { biteScore, canEat, Combo, EVOLUTIONS, evolutionIndex, grownSize, isDeadly, START_SIZE } from "./rules";
-import { topUp } from "./spawner";
+import { topUp, type View } from "./spawner";
 
 export interface Popup { x: number; y: number; text: string; life: number; color: string; }
 export interface Bubble { x: number; y: number; r: number; life: number; }
@@ -36,6 +36,8 @@ export class World {
   stats: Stats = { fishEaten: 0, maxDepth: 0, golden: 0, evolution: 0, maxCombo: 0, powerUps: 0 };
   popups: Popup[] = [];
   bubbles: Bubble[] = [];
+  /** Fish being swallowed: they shrink into the shark's mouth. */
+  gulps: Creature[] = [];
   banner: Banner | null = null;
   score = 0;
   tick = 0;
@@ -48,14 +50,15 @@ export class World {
   dashCd = 0;
   shake = 0;
   /** Half the screen diagonal in world units; set by the renderer. */
-  view = 600;
+  view: View = { w: 230, h: 480 };
 
   constructor(public demo: boolean, public events: Partial<WorldEvents> = {}) {
     this.player.heading = 0;
     this.invuln = 180;
-    for (let i = 0; i < 200; i++) topUp(this, this.player, this.view * 0.3, i * 10);
-    // A calm start: no hunters close to where you begin.
+    for (let i = 0; i < 300; i++) topUp(this, this.player, this.view, i * 10, true);
+    // A calm start: no hunters close to where you begin, and nothing right on top of you.
     for (const f of this.fish) if (f.kind === "predator" && Math.hypot(f.x - this.player.x, f.y - this.player.y) < 700) f.kind = "fish";
+    this.fish = this.fish.filter((f) => Math.hypot(f.x - this.player.x, f.y - this.player.y) > 90);
   }
 
   get evolution(): number { return evolutionIndex(this.player.size); }
@@ -102,8 +105,6 @@ export class World {
     p.move();
     if (wasUnder !== p.y >= 0) for (let i = 0; i < 10; i++) this.addBubble(p.x + (Math.random() - 0.5) * p.size * 2, 4, 2 + Math.random() * 5);
     if (p.y > OCEAN.h - p.size * 0.5) { p.y = OCEAN.h - p.size * 0.5; p.vy = -Math.abs(p.vy) * 0.3; }
-    if (p.x < p.size) p.vx += 0.6;
-    if (p.x > OCEAN.w - p.size) p.vx -= 0.6;
     this.stats.maxDepth = Math.max(this.stats.maxDepth, depthMeters(p.y));
   }
 
@@ -138,15 +139,31 @@ export class World {
     const p = this.player;
     const mx = p.mouthX();
     const my = p.mouthY();
+    const hx = p.x + Math.cos(p.heading) * p.size * 0.9;
+    const hy = p.y + Math.sin(p.heading) * p.size * 0.9;
     for (const f of this.fish) {
       if (!f.alive) continue;
       if (f.kind === "jelly") {
         if (Math.hypot(f.x - p.x, f.y - p.y) < f.size * 0.8 + p.size * 0.6) this.sting();
         continue;
       }
-      if (Math.hypot(f.x - mx, f.y - my) < f.size * 0.75 + p.size * 0.3) {
-        if (canEat(p.size, f.size, this.frenzy)) this.eat(f);
-        else if (isDeadly(p.size, f.size, this.frenzy)) this.hurt(`You bit ${an(f.species.name)} bigger than you!`, f);
+      if (canEat(p.size, f.size, this.frenzy)) {
+        // Forgiving bite: a wide zone around the head, and fish just ahead get pulled in.
+        const dx = f.x - p.x;
+        const dy = f.y - p.y;
+        const d = Math.hypot(dx, dy);
+        const ahead = Math.cos(Math.atan2(dy, dx) - p.heading);
+        if (Math.hypot(f.x - hx, f.y - hy) < p.size * 0.95 + f.size * 0.7) { this.eat(f); continue; }
+        if (ahead > 0.55 && d < p.size * 2.6 + 30) {
+          const pull = 1.4 + Math.hypot(p.vx, p.vy) * 0.3;
+          f.x += ((mx - f.x) / d) * pull;
+          f.y += ((my - f.y) / d) * pull;
+          p.mouth = Math.max(p.mouth, 8);
+        }
+        continue;
+      }
+      if (Math.hypot(f.x - mx, f.y - my) < f.size * 0.6 + p.size * 0.25) {
+        if (isDeadly(p.size, f.size, this.frenzy)) this.hurt(`You bit ${an(f.species.name)} bigger than you!`, f);
         else this.bump(f);
         if (!this.alive) return;
         continue;
@@ -158,9 +175,9 @@ export class World {
     }
     for (let i = this.krill.length - 1; i >= 0; i--) {
       const k = this.krill[i];
-      if (Math.hypot(k.x - mx, k.y - my) < p.size * 0.5 + 8) {
+      if (Math.hypot(k.x - hx, k.y - hy) < p.size * 1.1 + 10) {
         this.krill.splice(i, 1);
-        p.size = grownSize(p.size, 2.2);
+        p.size = grownSize(p.size, 3);
         this.score += Math.round(2 * ZONE_MULT[zoneAt(p.y)]);
         p.mouth = 6;
       }
@@ -182,6 +199,7 @@ export class World {
     const p = this.player;
     const before = this.evolution;
     f.alive = false;
+    this.gulps.push(f);
     const mult = this.combo.hit(this.time);
     this.stats.maxCombo = Math.max(this.stats.maxCombo, mult);
     this.stats.fishEaten++;
@@ -189,7 +207,7 @@ export class World {
     if (golden) this.stats.golden++;
     const pts = biteScore(f.size, ZONE_MULT[zoneAt(f.y)], mult) + (golden ? 300 : 0);
     this.score += pts;
-    p.size = grownSize(p.size, golden ? f.size * 1.5 : f.size);
+    p.size = grownSize(p.size, golden ? f.size * 2.5 : f.size);
     p.mouth = 12;
     const big = f.size > p.size * 0.6;
     this.shake = Math.min(10, (f.size / p.size) * 8);
@@ -262,6 +280,13 @@ export class World {
     for (const u of this.popups) { u.y -= 0.7; u.life -= 0.014; }
     this.popups = this.popups.filter((u) => u.life > 0);
     for (const u of this.powerUps) u.age++;
+    const p0 = this.player;
+    for (const g of this.gulps) {
+      g.x += (p0.mouthX() - g.x) * 0.45;
+      g.y += (p0.mouthY() - g.y) * 0.45;
+      g.size *= 0.72;
+    }
+    this.gulps = this.gulps.filter((g) => g.size > 1.5);
     if (this.banner && (this.banner.life -= 0.008) <= 0) this.banner = null;
   }
 }

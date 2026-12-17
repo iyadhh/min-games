@@ -10,7 +10,7 @@ import { anythingAffordable } from "./shop";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
-interface Press { part: PartId; from: Placed | null; x0: number; y0: number; card: HTMLElement | null; pointer: number; touch: boolean; }
+interface Press { part: PartId; from: Placed | null; x0: number; y0: number; card: HTMLElement | null; pointer: number; touch: boolean; locked?: boolean; }
 interface Drag extends Press { ghost: HTMLElement; target: number | null; over: boolean; }
 
 export class Hangar {
@@ -59,8 +59,8 @@ export class Hangar {
       const lvl = locked ? `🪙 ${def.unlockCost}` : def.upgrade ? "★".repeat(this.pr.levels[def.upgrade]) : "";
       if (lvl) card.insertAdjacentHTML("beforeend", `<div class="lvl">${lvl}</div>`);
       card.addEventListener("pointerdown", (e) => {
-        if (locked) { this.openShop(); return; }
-        this.press = { part, from: null, x0: e.clientX, y0: e.clientY, card, pointer: e.pointerId, touch: e.pointerType !== "mouse" };
+        // Locked cards open Upgrades only on a real tap, so swiping over them still scrolls the column.
+        this.press = { part, from: null, x0: e.clientX, y0: e.clientY, card, pointer: e.pointerId, touch: e.pointerType !== "mouse", locked };
       });
       col.appendChild(card);
     }
@@ -172,6 +172,7 @@ export class Hangar {
       const dx = e.clientX - pr.x0;
       const dy = e.clientY - pr.y0;
       if (Math.hypot(dx, dy) < 8) return;
+      if (pr.locked) { this.press = null; return; }
       // In a column, a mostly vertical swipe scrolls the list instead of dragging.
       if (pr.card && pr.touch && Math.abs(dy) > Math.abs(dx) * 1.2) { this.press = null; return; }
       this.startDrag(pr, e);
@@ -210,7 +211,8 @@ export class Hangar {
     const pr = this.press;
     this.press = null;
     if (pr && !this.drag) {
-      if (!pr.from) this.place(this.design, pr.part, this.smartStage(pr.part));
+      if (pr.locked) this.openShop();
+      else if (!pr.from) this.place(this.design, pr.part, this.smartStage(pr.part));
       return;
     }
     const d = this.drag;

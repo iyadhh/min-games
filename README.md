@@ -42,6 +42,9 @@ Shared code (sound, buttons/overlays, finger input, offline) lives in `src/share
 - `npm test`, `npm run build`
 - Push to `main` → GitHub Actions tests, builds and deploys to Pages.
 
+## Versions
+Each game card on the menu shows a small version label (`<span class="ver">v2</span>` in `index.html`). Bump a game's number when you ship a change to it.
+
 ## Add a game
 1. `<game>/index.html` + `src/<game>/main.ts` (call `registerServiceWorker("../")`).
 2. `public/<game>/manifest.webmanifest` and icons in `public/icons/`.

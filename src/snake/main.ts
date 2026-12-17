@@ -2,7 +2,7 @@ import { registerServiceWorker } from "../shared/pwa";
 import { follow, targetScale, type Camera } from "./camera";
 import { Input } from "../shared/input";
 import { blip, vibrate } from "../shared/sound";
-import { boostButton, drawOverlay, inRect, menuButton, type OverlayButtons } from "../shared/ui";
+import { boostButton, drawOverlay, homeButton, inRect, menuButton, type OverlayButtons } from "../shared/ui";
 import { drawHud } from "./hud";
 import { renderWorld } from "./render";
 import { ARENA, World } from "./world";
@@ -13,6 +13,7 @@ const ctx = canvas.getContext("2d")!;
 const input = new Input(canvas, boostButton);
 
 type State = "start" | "play" | "paused" | "dead";
+let leaving = false;
 let state: State = "start";
 let world = new World(false);
 let cam: Camera = { x: ARENA.w / 2, y: ARENA.h / 2, scale: 0.5 };
@@ -67,6 +68,13 @@ function startGame(): void {
 input.onTap = (x, y) => {
   if (state === "play" && inRect(menuButton(canvas.clientWidth), x, y)) {
     state = "paused";
+    leaving = false;
+    return;
+  }
+  // 🏠 asks first, so a stray touch while steering never ends the game.
+  if (state === "play" && inRect(homeButton(canvas.clientWidth), x, y)) {
+    state = "paused";
+    leaving = true;
     return;
   }
   if (state === "paused") {
@@ -109,14 +117,16 @@ function frame(t: number): void {
   renderWorld(ctx, world, cam, w, h, t);
   buttons = null;
   if (state === "play") drawHud(ctx, world, w, h, !!me?.boosting);
-  else if (state === "paused") buttons = drawOverlay(ctx, w, h, { title: "Paused", sub: `Length ${me?.score ?? 0}`, primary: "Resume", secondary: "Menu" });
+  else if (state === "paused") buttons = drawOverlay(ctx, w, h, leaving
+    ? { title: "Leave the game?", sub: `Length ${me?.score ?? 0}`, primary: "Keep playing", secondary: "🏠 Games" }
+    : { title: "Paused", sub: `Length ${me?.score ?? 0}`, primary: "Resume", secondary: "🏠 Games" });
   else if (state === "start") {
     buttons = drawOverlay(ctx, w, h, {
       title: "Noodle Rumble",
       sub: best ? `Best length ${best}` : "Eat glowing dots. Swallow smaller snakes.",
       big: "🐍",
       primary: "Play",
-      secondary: "Menu",
+      secondary: "🏠 Games",
     });
   } else if (performance.now() - deadAt > 600) {
     buttons = drawOverlay(ctx, w, h, {
@@ -124,7 +134,7 @@ function frame(t: number): void {
       big: String(finalScore),
       sub: newBest ? "🎉 New best length!" : `${finalKills} snakes eaten · best ${best}`,
       primary: "Play again",
-      secondary: "Menu",
+      secondary: "🏠 Games",
     });
   }
   requestAnimationFrame(frame);

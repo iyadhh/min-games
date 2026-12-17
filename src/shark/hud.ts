@@ -1,5 +1,5 @@
 import { safeInsets } from "../shared/safe";
-import { boostButton, drawBoostButton, drawMenuButton } from "../shared/ui";
+import { boostButton, drawBoostButton, drawHomeButton, drawMenuButton } from "../shared/ui";
 import { POWER_ICON } from "./items";
 import { depthMeters, zoneAt, ZONE_LABEL } from "./ocean";
 import type { Camera } from "./render";
@@ -94,4 +94,5 @@ export function drawHud(ctx: CanvasRenderingContext2D, world: World, cam: Camera
   }
   drawBoostButton(ctx, boostButton(w, h), world.dash > 0, world.dashCharge);
   drawMenuButton(ctx, w);
+  drawHomeButton(ctx, w);
 }

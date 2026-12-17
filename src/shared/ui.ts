@@ -19,6 +19,23 @@ export function menuButton(w: number): Rect {
   return { x: w / 2 - 22, y: 10 + safeInsets().top, w: 44, h: 44 };
 }
 
+/** Home button (back to the list of games), left of the pause button. */
+export function homeButton(w: number): Rect {
+  return { x: w / 2 - 22 - 54, y: 10 + safeInsets().top, w: 44, h: 44 };
+}
+
+export function drawHomeButton(ctx: CanvasRenderingContext2D, w: number): void {
+  const r = homeButton(w);
+  ctx.fillStyle = "rgba(255,255,255,0.16)";
+  ctx.beginPath();
+  ctx.arc(r.x + r.w / 2, r.y + r.h / 2, 18, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.font = `18px ${FONT}`;
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#fff";
+  ctx.fillText("🏠", r.x + r.w / 2, r.y + r.h / 2 + 6);
+}
+
 export function drawMenuButton(ctx: CanvasRenderingContext2D, w: number): void {
   const r = menuButton(w);
   ctx.fillStyle = "rgba(255,255,255,0.16)";

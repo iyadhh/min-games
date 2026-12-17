@@ -82,6 +82,7 @@ function finish(s: FlightScene): void {
     <div class="btns">
       <button class="btn primary" id="r-hangar">🔧 Build &amp; upgrade</button>
       <button class="btn secondary" id="r-again">🚀 Launch again</button>
+      <a class="btn secondary home-link" href="../">🏠 Games</a>
     </div>`;
   $("results").hidden = false;
   $("r-hangar").addEventListener("click", () => { scene = null; show("hangar"); hangar.render(); });

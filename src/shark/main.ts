@@ -1,7 +1,7 @@
 import { Input } from "../shared/input";
 import { registerServiceWorker } from "../shared/pwa";
 import { blip, crunch, vibrate } from "../shared/sound";
-import { boostButton, drawOverlay, inRect, menuButton, type OverlayButtons } from "../shared/ui";
+import { boostButton, drawOverlay, homeButton, inRect, menuButton, type OverlayButtons } from "../shared/ui";
 import { drawHud } from "./hud";
 import { OCEAN } from "./ocean";
 import { render, targetScale, type Camera } from "./render";
@@ -14,6 +14,7 @@ const ctx = canvas.getContext("2d")!;
 const input = new Input(canvas, boostButton);
 
 type State = "start" | "play" | "paused" | "dead";
+let leaving = false;
 let state: State = "start";
 let world = new World(true);
 let cam: Camera = { x: world.player.x, y: world.player.y, scale: 0.8 };
@@ -66,7 +67,9 @@ function startGame(): void {
 
 input.onTap = (x, y) => {
   if (state === "play") {
-    if (inRect(menuButton(canvas.clientWidth), x, y)) state = "paused";
+    if (inRect(menuButton(canvas.clientWidth), x, y)) { state = "paused"; leaving = false; }
+    // 🏠 asks first, so a stray touch while steering never ends the game.
+    else if (inRect(homeButton(canvas.clientWidth), x, y)) { state = "paused"; leaving = true; }
     return;
   }
   if (!buttons || (state === "dead" && performance.now() - deadAt < 800)) return;
@@ -100,14 +103,16 @@ function frame(t: number): void {
   render(ctx, world, cam, w, h, t);
   buttons = null;
   if (state === "play") drawHud(ctx, world, cam, w, h, t);
-  else if (state === "paused") buttons = drawOverlay(ctx, w, h, { title: "Paused", sub: `Score ${world.score}`, primary: "Resume", secondary: "Menu" });
+  else if (state === "paused") buttons = drawOverlay(ctx, w, h, leaving
+    ? { title: "Leave the game?", sub: `Score ${world.score}`, primary: "Keep playing", secondary: "🏠 Games" }
+    : { title: "Paused", sub: `Score ${world.score}`, primary: "Resume", secondary: "🏠 Games" });
   else if (state === "start") {
     buttons = drawOverlay(ctx, w, h, {
       title: "Deep Bite",
       big: "🦈",
       sub: best ? `Best score ${best}` : "Eat smaller fish. Never bite bigger ones.",
       primary: "Play",
-      secondary: "Menu",
+      secondary: "🏠 Games",
     });
   } else if (performance.now() - deadAt > 600) {
     buttons = drawOverlay(ctx, w, h, {
@@ -115,7 +120,7 @@ function frame(t: number): void {
       big: String(world.score),
       sub: newBest ? `🎉 New best! · ${EVOLUTIONS[world.evolution].name}` : `${EVOLUTIONS[world.evolution].name} · best ${best}`,
       primary: "Play again",
-      secondary: "Menu",
+      secondary: "🏠 Games",
     });
   }
   requestAnimationFrame(frame);

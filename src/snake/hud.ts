@@ -1,5 +1,5 @@
 import { safeInsets } from "../shared/safe";
-import { boostButton, drawBoostButton, drawMenuButton } from "../shared/ui";
+import { boostButton, drawBoostButton, drawHomeButton, drawMenuButton } from "../shared/ui";
 import { wrapX } from "./arena";
 import { ARENA, type World } from "./world";
 
@@ -52,5 +52,6 @@ export function drawHud(ctx: CanvasRenderingContext2D, world: World, w: number, 
 
   if (me?.alive) drawBoostButton(ctx, boostButton(w, h), boosting, 1);
   drawMenuButton(ctx, w);
+  drawHomeButton(ctx, w);
 }
 

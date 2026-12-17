@@ -1,0 +1,112 @@
+import { registerServiceWorker } from "../shared/pwa";
+import { blip, crunch, vibrate } from "../shared/sound";
+import { formatKm, kmAt, reachedAt, runCoins } from "./destinations";
+import { FlightScene } from "./flight-view";
+import { Hangar } from "./hangar";
+import { loadProgress, saveProgress } from "./save";
+import { renderShop } from "./shop";
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const pr = loadProgress();
+const save = () => saveProgress(pr);
+const flightCanvas = $<HTMLCanvasElement>("flight");
+const fctx = flightCanvas.getContext("2d")!;
+let scene: FlightScene | null = null;
+let resultsShown = false;
+
+function show(id: "hangar" | "shop" | "flight"): void {
+  for (const s of ["hangar", "shop", "flight"]) $(s).hidden = s !== id;
+  $("results").hidden = true;
+}
+
+const hangar = new Hangar(pr, save, () => openShopScreen());
+
+function shopChanged(): void { save(); blip(700, 0.12, 0.15); vibrate(15); renderShop(pr, shopChanged); }
+function openShopScreen(): void { show("shop"); renderShop(pr, shopChanged); }
+
+$("open-shop").addEventListener("click", openShopScreen);
+$("close-shop").addEventListener("click", () => { show("hangar"); hangar.render(); });
+$("launch").addEventListener("click", launch);
+
+function launch(): void {
+  show("flight");
+  resultsShown = false;
+  const w = flightCanvas.clientWidth;
+  const h = flightCanvas.clientHeight;
+  const dpr = window.devicePixelRatio || 1;
+  flightCanvas.width = Math.round(w * dpr);
+  flightCanvas.height = Math.round(h * dpr);
+  scene = new FlightScene(pr.design, pr.levels, pr.visited, w, h);
+  scene.onStage = (r) => { crunch(0.3); vibrate(r === "perfect" ? 60 : 30); if (r === "perfect") blip(900, 0.12, 0.2); };
+  scene.onReach = (_d, first) => { blip(first ? 660 : 520, 0.15, 0.3); vibrate(first ? 80 : 20); };
+  [0, 1000, 2000].forEach((ms, i) => setTimeout(() => blip(i === 2 ? 880 : 440, 0.12, 0.15), ms + 200));
+  setTimeout(() => { crunch(0.35); vibrate(120); }, 3200);
+}
+
+flightCanvas.addEventListener("pointerdown", (e) => scene?.tap(e.clientX, e.clientY));
+
+function finish(s: FlightScene): void {
+  const f = s.flight;
+  const bestBefore = pr.bestP;
+  const fresh = f.reached.filter((d) => !pr.visited.includes(d.id));
+  const coins = runCoins(f.maxP, bestBefore, fresh, f.perfect);
+  pr.coins += coins.total;
+  pr.bestP = Math.max(pr.bestP, f.maxP);
+  pr.visited.push(...fresh.map((d) => d.id));
+  pr.runs++;
+  save();
+  const far = reachedAt(f.maxP);
+  const title = f.endReason === "sun" ? "☀️ You reached the Sun!" : f.endReason === "burned" ? "🔥 Too hot! Burned up near the Sun" : far ? `${far.emoji} Reached ${far.name}` : "💨 Not quite the clouds";
+  const tip = f.endReason === "burned" ? "Unlock the heat shield in Upgrades." : f.endReason === "sun" ? "You finished the Grand Tour! 🏆" : tipFor(f.maxP);
+  const line = (k: string, v: number) => (v > 0 ? `<div><span>${k}</span><b>+${v}</b></div>` : "");
+  $("results-card").innerHTML = `
+    <h2>${title}</h2>
+    <div class="big">${formatKm(kmAt(f.maxP))}</div>
+    ${f.maxP > bestBefore + 0.001 ? '<span class="badge">NEW RECORD!</span>' : ""}
+    ${fresh.filter((d) => d.p > 0.2).map((d) => `<span class="badge">${d.emoji} First time at ${d.name}</span>`).join("")}
+    <div class="lines">
+      ${line("Distance", coins.distance)}
+      ${line("New record bonus", coins.record)}
+      ${line("First visits", coins.firsts)}
+      ${line(`Perfect staging ×${f.perfect}`, coins.perfect)}
+      <div class="total"><span>Coins</span><span>🪙 +${coins.total}</span></div>
+    </div>
+    <div class="k" style="font-size:13px">${tip}</div>
+    <div class="btns">
+      <button class="btn primary" id="r-hangar">🔧 Build &amp; upgrade</button>
+      <button class="btn secondary" id="r-again">🚀 Launch again</button>
+    </div>`;
+  $("results").hidden = false;
+  $("r-hangar").addEventListener("click", () => { scene = null; show("hangar"); hangar.render(); });
+  $("r-again").addEventListener("click", launch);
+  blip(coins.total > 300 ? 880 : 660, 0.15, 0.3);
+}
+
+function tipFor(p: number): string {
+  if (p < 2) return "Tip: more fuel or a stronger engine gets you to space.";
+  if (p < 4) return "Tip: stack stages (unlock Stage 2) — dropping empty tanks makes you faster.";
+  if (p < 6.3) return "Tip: tap STAGE right when the fuel runs out for a perfect bonus.";
+  return "Tip: Nova engines are weak in the air but amazing in space — use them on top stages.";
+}
+
+let last = performance.now();
+function frame(t: number): void {
+  const dt = Math.min(0.1, (t - last) / 1000);
+  last = t;
+  if (scene && !$("flight").hidden) {
+    scene.update(dt);
+    const dpr = flightCanvas.width / flightCanvas.clientWidth;
+    fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    scene.render(fctx, t);
+    if (scene.flight.done && scene.doneFor > 1.3 && !resultsShown) {
+      resultsShown = true;
+      finish(scene);
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
+show("hangar");
+hangar.render();
+requestAnimationFrame(frame);
+registerServiceWorker("../");

@@ -8,6 +8,7 @@ Live: https://iyadhh.github.io/min-games/ (install this one page to get every ga
 | Fruit Merge: drop fruits, merge matching ones | `/fruit-merge/` | `src/fruit-merge/` |
 | Noodle Rumble: eat, grow, swallow smaller snakes | `/snake/` | `src/snake/` |
 | Deep Bite: shark eats smaller fish, from the shallows to the deep | `/shark/` | `src/shark/` |
+| Star Hopper: build a staged rocket, fly to the Moon, planets and the Sun | `/rocket/` | `src/rocket/` |
 
 The root page (`index.html`, `src/hub.ts`) is the menu. Each game has its own page, manifest (`public/<game>/manifest.webmanifest`) and icons, so each can be added to the home screen on its own. One service worker at the root caches everything.
 
@@ -22,6 +23,13 @@ The root page (`index.html`, `src/hub.ts`) is the menu. Each game has its own pa
 - Deeper water pays more points (×1.5 open blue, ×2.5 the deep) but has bigger hunters and gets dark.
 - Food and power-ups: krill, golden fish (big bonus), 🛡️ shield (survive one bite), 🧲 magnet, 💨 speed kelp, ⭐ frenzy (eat up to 1.5× your size). Jellyfish sting and shrink you.
 - Quick bites build a combo up to ×5. Grow through Pup → Reef → Tiger → Great Shark → Megalodon. Each run has 3 missions worth +500 each.
+
+## Star Hopper rules
+- Hangar: drag parts from the tray onto the rocket (or tap a part to add it); drag a part off the rocket to remove it. Every stage needs an engine and 1–3 tanks; a decoupler adds a stage on top (unlock stages 2–5 in Upgrades). The stats panel shows lift power (must be above 1×), Δv and how far this rocket can reach.
+- Launch: tap STAGE when a stage runs dry. Right on time = "Perfect stage" bonus; early throws fuel away, late carries dead weight. ⏩ speeds the flight up.
+- Route: clouds → space → orbit → Moon → Venus → Mars → Jupiter → Saturn → Sun (needs the heat shield).
+- Coins: distance, new-record bonus, first visits, perfect staging. Spend them on new parts, better parts (5 levels) and more stages. Progress is saved on the phone (`rk.save`).
+- Balance: a simulated player that always buys the cheapest upgrade reaches orbit on run 2, the Moon on ~run 11, Saturn ~30 and the Sun ~50.
 
 Shared code (sound, buttons/overlays, finger input, offline) lives in `src/shared/`.
 

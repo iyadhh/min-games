@@ -10,7 +10,7 @@ import { Music } from "./music";
 import { clonePlayer, DT, newPlayer, progress, step, type Player } from "./physics";
 import { COLORS, drawParticles, drawPlayer, drawWorld, Fx, makeView } from "./render";
 import { loadSave, writeSave } from "./save";
-import { applyTurn, flagButton, hudButtons, stageInsets, toStage } from "./stage";
+import { applyTurn, dragScroll, flagButton, hudButtons, stageInsets, toStage } from "./stage";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>("game");
@@ -231,6 +231,7 @@ function drawHud(w: number, h: number): void {
   }
 }
 
+dragScroll($("menu"));
 showMenu();
 requestAnimationFrame(frame);
 registerServiceWorker("../");

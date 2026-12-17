@@ -31,3 +31,53 @@ export function flagButton(h: number): Rect {
   const ins = stageInsets();
   return { x: 10 + ins.left, y: h - 70 - ins.bottom, w: 58, h: 58 };
 }
+
+/**
+ * Lets a finger drag scroll `el` along the stage's own up/down direction (native scrolling follows the
+ * screen, which is wrong when the stage is turned). A drag never counts as a tap on what is under it.
+ */
+export function dragScroll(el: HTMLElement): void {
+  let startY = 0;
+  let lastY = 0;
+  let lastT = 0;
+  let velocity = 0;
+  let dragging = false;
+  let down = false;
+  let moved = false;
+  el.addEventListener("pointerdown", (e) => {
+    down = true;
+    moved = false;
+    dragging = false;
+    velocity = 0;
+    startY = lastY = toStage(e.clientX, e.clientY).y;
+    lastT = performance.now();
+  });
+  window.addEventListener("pointermove", (e) => {
+    if (!down) return;
+    const y = toStage(e.clientX, e.clientY).y;
+    if (!dragging && Math.abs(y - startY) > 8) dragging = moved = true;
+    if (!dragging) return;
+    const now = performance.now();
+    el.scrollTop -= y - lastY;
+    velocity = (y - lastY) / Math.max(1, now - lastT);
+    lastY = y;
+    lastT = now;
+  });
+  const end = () => {
+    if (!down) return;
+    down = false;
+    if (!dragging) return;
+    // a little glide after letting go
+    let v = velocity * 16;
+    const glide = () => {
+      if (Math.abs(v) < 0.5 || down) return;
+      el.scrollTop -= v;
+      v *= 0.92;
+      requestAnimationFrame(glide);
+    };
+    requestAnimationFrame(glide);
+  };
+  window.addEventListener("pointerup", end);
+  window.addEventListener("pointercancel", end);
+  el.addEventListener("click", (e) => { if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; } }, true);
+}

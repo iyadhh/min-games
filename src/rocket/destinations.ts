@@ -60,13 +60,14 @@ export function nextDestination(p: number): Destination | null {
   return DESTINATIONS.find((d) => d.p > p) ?? null;
 }
 
-export interface Coins { distance: number; record: number; firsts: number; perfect: number; total: number; }
+export interface Coins { distance: number; record: number; firsts: number; perfect: number; bonus: number; total: number; }
 
 /** Coins for a run: distance pay, beating your record, first visits, perfect staging. */
-export function runCoins(p: number, bestBefore: number, newlyVisited: Destination[], perfect: number): Coins {
+export function runCoins(p: number, bestBefore: number, newlyVisited: Destination[], perfect: number, multiplier = 1): Coins {
   const distance = Math.round(15 * 1.55 ** Math.max(0, p));
   const record = Math.round(30 * Math.max(0, p - bestBefore) * 1.5 ** (p / 2));
   const firsts = newlyVisited.reduce((t, d) => t + d.bonus, 0);
   const perf = Math.round(perfect * 15 * (1 + p / 2));
-  return { distance, record, firsts, perfect: perf, total: distance + record + firsts + perf };
+  const total = Math.round((distance + record + firsts + perf) * multiplier);
+  return { distance, record, firsts, perfect: perf, bonus: total - (distance + record + firsts + perf), total };
 }

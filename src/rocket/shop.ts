@@ -1,5 +1,5 @@
-import { partIcon } from "./hangar";
-import { MAX_LEVEL, MAX_STAGES, PART_ORDER, PARTS, STAGE_COST, UPGRADE_EFFECT, UPGRADE_NAME, upgradeCost, type PartId, type UpgradeKey } from "./parts";
+import { partIcon } from "./draw-parts";
+import { MAX_LEVEL, MAX_STAGES, PART_ORDER, PARTS, STAGE_COST, UPGRADE_EFFECT, UPGRADE_NAME, UPGRADE_PART, upgradeCost, type PartId, type UpgradeKey } from "./parts";
 import type { Progress } from "./save";
 
 interface Offer { section: "Unlock" | "Upgrade"; icon: PartId; name: string; sub: string; stars?: number; cost: number | null; buy: () => void; }
@@ -14,7 +14,7 @@ function offers(pr: Progress): Offer[] {
     if (pr.unlocked.includes(id)) continue;
     out.push({ section: "Unlock", icon: id, name: PARTS[id].name, sub: PARTS[id].desc, cost: PARTS[id].unlockCost, buy: () => pr.unlocked.push(id) });
   }
-  const icons: Record<UpgradeKey, PartId> = { nose: "nose", tanks: "tankM", spark: "spark", thunder: "thunder", nova: "nova", boosters: "boosters" };
+  const icons = UPGRADE_PART;
   for (const k of Object.keys(UPGRADE_NAME) as UpgradeKey[]) {
     if (k !== "tanks" && !pr.unlocked.includes(icons[k])) continue;
     const lvl = pr.levels[k];

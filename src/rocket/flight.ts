@@ -1,5 +1,6 @@
 import type { FlightSpec } from "./design";
 import { DESTINATIONS, FINAL_P, SPACE_P, SUN_HEAT_P, type Destination } from "./destinations";
+import { SOLAR_DECAY } from "./parts";
 
 /** Space "drag" so coasting ends; progress per (m/s · s) in space. */
 export const SPACE_DECAY = 0.002;
@@ -43,6 +44,11 @@ export class Flight {
   get p(): number { return this.inSpace ? this.sp : this.h / 50; }
   get canStage(): boolean { return !this.done && this.stage < this.spec.stages.length - 1; }
   get stageFuel(): number { return this.fuel[this.stage] / Math.max(0.001, this.spec.stages[this.stage].fuel); }
+  /** Simulated seconds of burning left in the current stage. */
+  get burnLeft(): number {
+    const s = this.spec.stages[this.stage];
+    return s.thrust > 0 ? this.fuel[this.stage] / (s.thrust / s.ve) : 0;
+  }
 
   mass(): number {
     let m = this.spec.top;
@@ -74,7 +80,7 @@ export class Flight {
     this.t += dt;
     const s = this.spec.stages[this.stage];
     let thrust = 0;
-    if (this.fuel[this.stage] > 0 && s.thrust > 0) {
+    if (this.fuel[this.stage] > 0 && s.thrust > 0 && (!s.spaceOnly || this.inSpace)) {
       const air = this.inSpace ? 1 : s.vacuum ? 0.5 + 0.5 * Math.min(1, this.h / 40) : 1;
       thrust += s.thrust * air;
       this.fuel[this.stage] = Math.max(0, this.fuel[this.stage] - (s.thrust / s.ve) * dt);
@@ -103,7 +109,8 @@ export class Flight {
         else if (this.t > 2 && this.maxP > 0.01) this.end("fell");
       } else if (this.v < 0 && !this.thrusting && !this.canStage) this.end("fell");
     } else {
-      this.v = Math.max(0, this.v + (thrust / m - SPACE_DECAY * this.v) * dt);
+      const decay = SPACE_DECAY * (this.spec.solar ? SOLAR_DECAY : 1);
+      this.v = Math.max(0, this.v + (thrust / m - decay * this.v) * dt);
       this.sp += SPACE_GAIN * this.v * dt;
       if (this.v < 20 && !this.thrusting && !this.canStage) this.end("stopped");
       if (this.sp >= SUN_HEAT_P && !this.spec.shield) this.end("burned");

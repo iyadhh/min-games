@@ -26,7 +26,9 @@ The root page (`index.html`, `src/hub.ts`) is the menu. Each game has its own pa
 - Quick bites build a combo up to ×5. Grow through Pup → Reef → Tiger → Great Shark → Megalodon. Each run has 3 missions worth +500 each.
 
 ## Star Hopper rules
-- Hangar: drag parts from the tray onto the rocket (or tap a part to add it); drag a part off the rocket to remove it. Every stage needs an engine and 1–3 tanks; a decoupler adds a stage on top (unlock stages 2–5 in Upgrades). The stats panel shows lift power (must be above 1×), Δv and how far this rocket can reach.
+- Hangar: the rocket stands in the middle; engines and fuel are in the left column, structure and gadgets in the right. Drag a part onto the rocket (the target stage glows) or tap it to add it; drag a part off onto the bin to remove it. Every stage needs an engine and 1–3 tanks; a decoupler adds a stage on top (unlock stages 2–5 in Upgrades). The stats bar shows lift (must be above 1×), Δv, mass and how far this rocket can reach.
+- Parts (18): Spark, Thunder, Titan, Nova and Ion engines (Ion works only in space); Small, Medium, Large and Mega tanks; Nose and Aero nose; Decoupler, Fins, Boosters, Heavy boosters, Solar panels (coast further in space), Gold scanner (+25% coins), Heat shield (needed for the Sun).
+- Flight: one continuous scene — the pad and trees fall away, clouds rush past, the sky darkens, Earth curves into a planet and shrinks behind you; speed lines and stretched stars show how fast you go; a vapour cone when you break the sound barrier.
 - Launch: tap STAGE when a stage runs dry. Right on time = "Perfect stage" bonus; early throws fuel away, late carries dead weight. ⏩ speeds the flight up.
 - Route: clouds → space → orbit → Moon → Venus → Mars → Jupiter → Saturn → Sun (needs the heat shield).
 - Coins: distance, new-record bonus, first visits, perfect staging. Spend them on new parts, better parts (5 levels) and more stages. Progress is saved on the phone (`rk.save`).

@@ -5,6 +5,7 @@ import { FlightScene } from "./flight-view";
 import { Hangar } from "./hangar";
 import { loadProgress, saveProgress } from "./save";
 import { renderShop } from "./shop";
+import { SCANNER_BONUS } from "./parts";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const pr = loadProgress();
@@ -38,6 +39,7 @@ function launch(): void {
   flightCanvas.height = Math.round(h * dpr);
   scene = new FlightScene(pr.design, pr.levels, pr.visited, w, h);
   scene.onStage = (r) => { crunch(0.3); vibrate(r === "perfect" ? 60 : 30); if (r === "perfect") blip(900, 0.12, 0.2); };
+  scene.onBoom = () => { crunch(0.4); vibrate(80); };
   scene.onReach = (_d, first) => { blip(first ? 660 : 520, 0.15, 0.3); vibrate(first ? 80 : 20); };
   [0, 1000, 2000].forEach((ms, i) => setTimeout(() => blip(i === 2 ? 880 : 440, 0.12, 0.15), ms + 200));
   setTimeout(() => { crunch(0.35); vibrate(120); }, 3200);
@@ -49,7 +51,7 @@ function finish(s: FlightScene): void {
   const f = s.flight;
   const bestBefore = pr.bestP;
   const fresh = f.reached.filter((d) => !pr.visited.includes(d.id));
-  const coins = runCoins(f.maxP, bestBefore, fresh, f.perfect);
+  const coins = runCoins(f.maxP, bestBefore, fresh, f.perfect, f.spec.scanner ? SCANNER_BONUS : 1);
   pr.coins += coins.total;
   pr.bestP = Math.max(pr.bestP, f.maxP);
   pr.visited.push(...fresh.map((d) => d.id));
@@ -69,6 +71,7 @@ function finish(s: FlightScene): void {
       ${line("New record bonus", coins.record)}
       ${line("First visits", coins.firsts)}
       ${line(`Perfect staging ×${f.perfect}`, coins.perfect)}
+      ${line("Gold scanner +25%", coins.bonus)}
       <div class="total"><span>Coins</span><span>🪙 +${coins.total}</span></div>
     </div>
     <div class="k" style="font-size:13px">${tip}</div>

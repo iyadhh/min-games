@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addPart, designStats, flightSpec, problem, removePart, starterDesign, type Design } from "./design";
+import { addPart, designStats, flightSpec, normaliseDesign, problem, removePart, starterDesign, type Design } from "./design";
 import { DESTINATIONS, kmAt, runCoins } from "./destinations";
 import { Flight, PERFECT_WINDOW, simulate } from "./flight";
 import { upgradeCost } from "./parts";
@@ -90,5 +90,42 @@ describe("rewards and map", () => {
   });
   it("upgrades get more expensive", () => {
     expect(upgradeCost("spark", 2)).toBeGreaterThan(upgradeCost("spark", 1));
+  });
+});
+
+describe("new parts", () => {
+  const strong = { ...L1, thunder: 3 };
+  const base: Design = { ...starterDesign(), fins: true, stages: [{ engine: "thunder", tanks: ["tankM", "tankM"] }, { engine: "spark", tanks: ["tankS"] }] };
+  it("the aero nose goes further than the plain nose", () => {
+    expect(reach({ ...base, nose: "aeroNose" }, strong)).toBeGreaterThan(reach(base, strong));
+  });
+  it("solar panels let you coast further in space", () => {
+    expect(reach({ ...base, solar: true }, strong)).toBeGreaterThan(reach(base, strong));
+  });
+  it("an ion drive cannot lift off, but works on a top stage", () => {
+    const ionBottom: Design = { ...starterDesign(), stages: [{ engine: "ion", tanks: ["tankS"] }] };
+    expect(problem(ionBottom, flightSpec(ionBottom, L1))).toMatch(/Ion/);
+    const ionTop: Design = { ...base, stages: [base.stages[0], { engine: "ion", tanks: ["tankS"] }] };
+    expect(reach(ionTop, strong)).toBeGreaterThan(reach({ ...base, stages: [base.stages[0]] }, strong));
+  });
+  it("the titan engine lifts what a spark cannot", () => {
+    const heavy = (engine: "spark" | "titan"): Design => ({ ...starterDesign(), stages: [{ engine, tanks: ["tankXL", "tankXL"] }] });
+    expect(designStats(flightSpec(heavy("spark"), L1)).twr).toBeLessThan(1);
+    expect(designStats(flightSpec(heavy("titan"), L1)).twr).toBeGreaterThan(1.2);
+  });
+  it("heavy boosters and nose variants replace each other", () => {
+    let d = (addPart(starterDesign(), "boosters", 0, 1) as { design: Design }).design;
+    d = (addPart(d, "heavyBoosters", 0, 1) as { design: Design }).design;
+    expect(d.boosters).toBe("heavyBoosters");
+    expect(removePart(d, { kind: "boosters" }).boosters).toBeNull();
+  });
+  it("the gold scanner pays 25% more", () => {
+    expect(runCoins(4, 4, [], 0, 1.25).total).toBe(Math.round(runCoins(4, 4, [], 0).total * 1.25));
+  });
+  it("old saves (true/false nose and boosters) still load", () => {
+    const d = normaliseDesign({ stages: [{ engine: "spark", tanks: ["tankS"] }], nose: true, fins: false, boosters: true, shield: false });
+    expect(d.nose).toBe("nose");
+    expect(d.boosters).toBe("boosters");
+    expect(d.solar).toBe(false);
   });
 });

@@ -1,30 +1,17 @@
 import { addPart, designStats, flightSpec, placedPart, problem, removePart, type Design, type Placed } from "./design";
 import { formatKm, kmAt, nextDestination, reachedAt } from "./destinations";
-import { drawPart, drawRocket, layout, CORE_W, type Layout } from "./draw-rocket";
+import { partIcon } from "./draw-parts";
+import { drawRocket, layout, placedKey, CORE_W, type Layout } from "./draw-rocket";
 import { simulate } from "./flight";
-import { PART_ORDER, PARTS, type PartId } from "./parts";
+import { drawBackdrop, drawDropTarget, drawGantry, drawStageBrackets } from "./hangar-art";
+import { LEFT_PARTS, PARTS, RIGHT_PARTS, type PartId } from "./parts";
 import type { Progress } from "./save";
 import { anythingAffordable } from "./shop";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
-/** A small canvas with a part drawn in it (tray cards, shop rows, drag ghost). */
-export function partIcon(part: PartId, w = 34, h = 40): HTMLCanvasElement {
-  const c = document.createElement("canvas");
-  const dpr = window.devicePixelRatio || 1;
-  c.width = w * dpr;
-  c.height = h * dpr;
-  c.style.width = `${w}px`;
-  c.style.height = `${h}px`;
-  const ctx = c.getContext("2d")!;
-  ctx.scale(dpr, dpr);
-  const box: Partial<Record<PartId, [number, number]>> = { nose: [22, 30], fins: [34, 26], boosters: [34, 38], decoupler: [30, 8], shield: [30, 9], tankS: [22, 22], tankM: [22, 32], tankL: [22, 40] };
-  const [bw, bh] = box[part] ?? [24, 30];
-  drawPart(ctx, part, (w - bw) / 2, (h - bh) / 2, bw, bh, 0);
-  return c;
-}
-
-interface Drag { part: PartId; from: Placed | null; ghost: HTMLElement; x0: number; y0: number; moved: boolean; target: number | null; overRocket: boolean; }
+interface Press { part: PartId; from: Placed | null; x0: number; y0: number; card: HTMLElement | null; pointer: number; touch: boolean; }
+interface Drag extends Press { ghost: HTMLElement; target: number | null; over: boolean; }
 
 export class Hangar {
   private canvas = $<HTMLCanvasElement>("build");
@@ -33,14 +20,18 @@ export class Hangar {
   private scale = 1;
   private cx = 0;
   private baseY = 0;
+  private press: Press | null = null;
   private drag: Drag | null = null;
-  private note = "";
+  private pop: { key: string; start: number } | null = null;
+  private animating = false;
+  private note: { text: string; kind: "ok" | "warn" } | null = null;
+  private noteTimer = 0;
 
   constructor(private pr: Progress, private save: () => void, private openShop: () => void) {
     this.canvas.addEventListener("pointerdown", (e) => this.rocketDown(e));
     window.addEventListener("pointermove", (e) => this.move(e));
     window.addEventListener("pointerup", (e) => this.up(e));
-    window.addEventListener("pointercancel", () => this.cancel());
+    window.addEventListener("pointercancel", () => { this.press = null; this.endDrag(); });
     window.addEventListener("resize", () => this.draw());
   }
 
@@ -48,36 +39,30 @@ export class Hangar {
 
   render(): void {
     $("coins").textContent = String(this.pr.coins);
-    this.renderTray();
+    this.renderColumn("col-left", "Engines & fuel", LEFT_PARTS);
+    this.renderColumn("col-right", "Structure", RIGHT_PARTS);
     this.renderStats();
     this.draw();
-    const dot = $("open-shop");
-    dot.innerHTML = `🛒 Upgrades${anythingAffordable(this.pr) ? '<span class="dot"></span>' : ""}`;
+    $("open-shop").innerHTML = `⚙️ Upgrades${anythingAffordable(this.pr) ? '<span class="dot"></span>' : ""}`;
   }
 
-  private renderTray(): void {
-    const tray = $("tray");
-    tray.innerHTML = "";
-    for (const id of PART_ORDER) {
-      const def = PARTS[id];
+  private renderColumn(id: string, title: string, parts: PartId[]): void {
+    const col = $(id);
+    col.innerHTML = `<div class="col-title">${title}</div>`;
+    for (const part of parts) {
+      const def = PARTS[part];
+      const locked = !this.pr.unlocked.includes(part);
       const card = document.createElement("div");
-      const locked = !this.pr.unlocked.includes(id);
       card.className = `part${locked ? " locked" : ""}`;
-      card.appendChild(partIcon(id));
-      const name = document.createElement("div");
-      name.textContent = def.name.replace(" engine", "").replace(" tank", "");
-      card.appendChild(name);
-      if (def.upgrade && !locked) {
-        const lvl = document.createElement("div");
-        lvl.className = "lvl";
-        lvl.textContent = "★".repeat(this.pr.levels[def.upgrade]);
-        card.appendChild(lvl);
-      }
+      card.appendChild(partIcon(part));
+      card.insertAdjacentHTML("beforeend", `<div>${def.short}</div>`);
+      const lvl = locked ? `🪙 ${def.unlockCost}` : def.upgrade ? "★".repeat(this.pr.levels[def.upgrade]) : "";
+      if (lvl) card.insertAdjacentHTML("beforeend", `<div class="lvl">${lvl}</div>`);
       card.addEventListener("pointerdown", (e) => {
         if (locked) { this.openShop(); return; }
-        this.startDrag(e, id, null);
+        this.press = { part, from: null, x0: e.clientX, y0: e.clientY, card, pointer: e.pointerId, touch: e.pointerType !== "mouse" };
       });
-      tray.appendChild(card);
+      col.appendChild(card);
     }
   }
 
@@ -86,26 +71,27 @@ export class Hangar {
     const spec = flightSpec(d, this.pr.levels);
     const st = designStats(spec);
     const issue = problem(d, spec);
-    const twrClass = st.twr < 1.05 ? "bad" : st.twr < 1.3 ? "warn" : "good";
-    let reach = "—";
+    const lift = st.twr < 1.05 ? "bad" : st.twr < 1.3 ? "warn" : "good";
+    let reach = "<b>—</b>";
     if (!issue) {
       const p = simulate(spec).maxP;
       const r = reachedAt(p);
-      reach = `${r ? r.emoji + " " + capital(r.name) : "Low sky"}<span class="k"> · ${formatKm(kmAt(p))}</span>`;
+      reach = `<b>${r ? `${r.emoji} ${capital(r.name)}` : "Low sky"}</b> <span class="k">${formatKm(kmAt(p))}</span>`;
     }
-    const best = reachedAt(this.pr.bestP);
     const goal = nextDestination(this.pr.bestP);
     $("stats").innerHTML = `
-      <div class="row"><span class="k">Mass</span><span class="v">${st.mass.toFixed(1)} t</span></div>
-      <div class="row"><span class="k">Thrust</span><span class="v">${Math.round(st.thrust)} kN</span></div>
-      <div class="row"><span class="k">Lift power</span><span class="v ${twrClass}">${st.twr.toFixed(2)}×</span></div>
-      <div class="row"><span class="k">Δv</span><span class="v">${st.dv} m/s</span></div>
-      <div class="row"><span class="k">Stages</span><span class="v">${d.stages.length} / ${this.pr.stages}</span></div>
-      <div class="reach"><span class="k">This rocket can reach</span><b>${reach}</b></div>
-      <div class="row"><span class="k">Best</span><span class="v">${best ? best.emoji + " " + capital(best.name) : "—"}</span></div>
-      ${goal ? `<div class="goal">Next goal: ${goal.emoji} ${capital(goal.name)}</div>` : '<div class="goal">You reached the Sun! 🏆</div>'}`;
-    $("msg").textContent = this.note || issue || "Drag parts onto the rocket · drag a part off to remove it";
-    $("msg").className = this.note || issue ? "msg" : "msg k";
+      <div class="chips">
+        <div class="chip"><span class="k">Lift</span><b class="${lift}">${st.twr.toFixed(2)}×</b></div>
+        <div class="chip"><span class="k">Δv m/s</span><b>${st.dv}</b></div>
+        <div class="chip"><span class="k">Mass</span><b>${st.mass.toFixed(1)}t</b></div>
+        <div class="chip"><span class="k">Stages</span><b>${d.stages.length}/${this.pr.stages}</b></div>
+      </div>
+      <div class="reach"><span><span class="k">Can reach</span> ${reach}</span>
+      <span class="goal">${goal ? `Goal: ${goal.emoji} ${capital(goal.name)}` : "🏆 Sun reached"}</span></div>`;
+    const msg = $("msg");
+    if (this.note) { msg.textContent = this.note.text; msg.className = `msg ${this.note.kind}`; }
+    else if (issue) { msg.textContent = issue; msg.className = "msg warn"; }
+    else { msg.textContent = "Drag parts from the sides onto the rocket"; msg.className = "msg"; }
     ($("launch") as HTMLButtonElement).disabled = !!issue;
   }
 
@@ -114,33 +100,58 @@ export class Hangar {
     const dpr = window.devicePixelRatio || 1;
     const w = c.clientWidth;
     const h = c.clientHeight;
-    c.width = Math.round(w * dpr);
-    c.height = Math.round(h * dpr);
+    if (!w || !h) return;
+    if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
+      c.width = Math.round(w * dpr);
+      c.height = Math.round(h * dpr);
+    }
     const ctx = this.ctx;
+    const t = performance.now();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, w, h);
+    const padY = h - 56;
+    drawBackdrop(ctx, w, h, padY, t);
     const lay = layout(this.design);
-    const tall = -lay.top + 10;
-    this.scale = Math.min(2.4, (h * 0.7) / tall, (w * 0.8) / (CORE_W + 50));
-    this.cx = w / 2;
-    this.baseY = h * 0.75;
-    ctx.fillStyle = "#4a4f66";
-    ctx.fillRect(this.cx - 50, this.baseY, 100, 6);
-    this.lay = drawRocket(ctx, this.design, this.cx, this.baseY, this.scale, { highlight: this.drag?.overRocket ? this.drag.target : null });
+    const tall = -lay.top + 12;
+    const wide = CORE_W + 110;
+    this.scale = Math.min(3, (padY - 56) / tall, w / wide);
+    this.cx = w / 2 + 6;
+    this.baseY = padY;
+    drawGantry(ctx, this.cx + (CORE_W / 2 + 26) * this.scale, padY, Math.min(padY - 50, tall * this.scale + 10));
+    const popT = this.pop ? (t - this.pop.start) / 280 : 1;
+    this.lay = drawRocket(ctx, this.design, this.cx, this.baseY, this.scale, { pop: this.pop && popT < 1 ? { key: this.pop.key, t: popT } : null, t });
+    drawStageBrackets(ctx, this.lay, this.cx, this.baseY, this.scale);
+    const d = this.drag;
+    if (d?.over && !d.from) {
+      const cat = PARTS[d.part].category;
+      const label = cat === "tank" || cat === "engine" ? `Drop on Stage ${(d.target ?? 0) + 1}` : cat === "decoupler" ? "Add a stage on top" : `Add ${PARTS[d.part].name}`;
+      drawDropTarget(ctx, this.lay, cat === "tank" || cat === "engine" ? d.target : null, this.cx, this.baseY, this.scale, label, t);
+    }
   }
 
-  private toRocket(e: PointerEvent): { x: number; y: number; inside: boolean } {
+  /** Redraws every frame while something moves (drag glow, pop bounce). */
+  private animate(): void {
+    if (this.animating) return;
+    this.animating = true;
+    const loop = () => {
+      this.draw();
+      const popping = this.pop && performance.now() - this.pop.start < 300;
+      if (this.drag || popping) requestAnimationFrame(loop);
+      else { this.animating = false; this.draw(); }
+    };
+    requestAnimationFrame(loop);
+  }
+
+  private toRocket(x: number, y: number): { x: number; y: number; inside: boolean } {
     const r = this.canvas.getBoundingClientRect();
-    const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-    return { x: (e.clientX - r.left - this.cx) / this.scale, y: (e.clientY - r.top - this.baseY) / this.scale, inside };
+    const inside = x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    return { x: (x - r.left - this.cx) / this.scale, y: (y - r.top - this.baseY) / this.scale, inside };
   }
 
   /** The stage a part dropped at y (rocket units) belongs to. */
   private stageAt(y: number): number {
-    const spans = this.lay?.stageSpans ?? [];
     let best = 0;
     let bestD = Infinity;
-    for (const s of spans) {
+    for (const s of this.lay?.stageSpans ?? []) {
       const d = y < s.top ? s.top - y : y > s.bottom ? y - s.bottom : 0;
       if (d < bestD) { bestD = d; best = s.stage; }
     }
@@ -149,56 +160,79 @@ export class Hangar {
 
   private rocketDown(e: PointerEvent): void {
     if (!this.lay) return;
-    const p = this.toRocket(e);
+    const p = this.toRocket(e.clientX, e.clientY);
     const hit = [...this.lay.blocks].reverse().find((b) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h);
-    if (hit) this.startDrag(e, placedPart(this.design, hit.placed), hit.placed);
-  }
-
-  private startDrag(e: PointerEvent, part: PartId, from: Placed | null): void {
-    e.preventDefault();
-    const ghost = document.createElement("div");
-    ghost.className = "ghost";
-    ghost.appendChild(partIcon(part, 44, 52));
-    ghost.style.left = `${e.clientX}px`;
-    ghost.style.top = `${e.clientY}px`;
-    ghost.hidden = true;
-    document.body.appendChild(ghost);
-    this.drag = { part, from, ghost, x0: e.clientX, y0: e.clientY, moved: false, target: null, overRocket: false };
+    if (hit) this.press = { part: placedPart(this.design, hit.placed), from: hit.placed, x0: e.clientX, y0: e.clientY, card: null, pointer: e.pointerId, touch: false };
   }
 
   private move(e: PointerEvent): void {
+    const pr = this.press;
+    if (pr && !this.drag && e.pointerId === pr.pointer) {
+      const dx = e.clientX - pr.x0;
+      const dy = e.clientY - pr.y0;
+      if (Math.hypot(dx, dy) < 8) return;
+      // In a column, a mostly vertical swipe scrolls the list instead of dragging.
+      if (pr.card && pr.touch && Math.abs(dy) > Math.abs(dx) * 1.2) { this.press = null; return; }
+      this.startDrag(pr, e);
+    }
     const d = this.drag;
     if (!d) return;
-    if (!d.moved && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) > 8) { d.moved = true; d.ghost.hidden = false; }
+    e.preventDefault();
     d.ghost.style.left = `${e.clientX}px`;
     d.ghost.style.top = `${e.clientY}px`;
-    const p = this.toRocket(e);
-    d.overRocket = p.inside;
-    const cat = PARTS[d.part].category;
-    d.target = p.inside && (cat === "tank" || cat === "engine") ? this.stageAt(p.y) : null;
-    this.draw();
+    const p = this.toRocket(e.clientX, e.clientY);
+    d.over = p.inside;
+    d.target = p.inside ? this.stageAt(p.y) : null;
+    if (d.from) $("bin").classList.toggle("hot", !p.inside || this.overBin(e));
+  }
+
+  private overBin(e: PointerEvent): boolean {
+    const r = $("bin").getBoundingClientRect();
+    return e.clientY >= r.top - 10 && e.clientX >= r.left && e.clientX <= r.right;
+  }
+
+  private startDrag(pr: Press, e: PointerEvent): void {
+    const ghost = document.createElement("div");
+    ghost.className = "ghost";
+    ghost.appendChild(partIcon(pr.part, 48, 54));
+    ghost.style.left = `${e.clientX}px`;
+    ghost.style.top = `${e.clientY}px`;
+    document.body.appendChild(ghost);
+    pr.card?.classList.add("dragging");
+    if (pr.from) $("bin").classList.add("show");
+    this.drag = { ...pr, ghost, target: null, over: false };
+    this.press = null;
+    this.animate();
   }
 
   private up(e: PointerEvent): void {
-    const d = this.drag;
-    if (!d) return;
-    this.cancel();
-    let design = this.design;
-    const p = this.toRocket(e);
-    if (!d.moved) {
-      if (d.from) return; // a tap on the rocket does nothing
-      this.place(design, d.part, this.smartStage(d.part));
+    const pr = this.press;
+    this.press = null;
+    if (pr && !this.drag) {
+      if (!pr.from) this.place(this.design, pr.part, this.smartStage(pr.part));
       return;
     }
+    const d = this.drag;
+    if (!d) return;
+    const p = this.toRocket(e.clientX, e.clientY);
+    const binned = d.from && (!p.inside || this.overBin(e));
+    this.endDrag();
     if (d.from) {
-      design = removePart(design, d.from);
-      if (!p.inside || d.from.kind === "decoupler" || d.from.kind === "nose") {
-        this.commit(design, `${PARTS[d.part].name} removed`);
-        return;
-      }
+      const without = removePart(this.design, d.from);
+      if (binned || d.from.kind === "decoupler") return this.commit(without, null, { text: `${PARTS[d.part].name} removed`, kind: "ok" });
+      if (d.from.kind === "tank" || d.from.kind === "engine") return this.place(without, d.part, this.stageAt(p.y));
+      return;
     }
-    if (!p.inside) return;
-    this.place(design, d.part, this.stageAt(p.y));
+    if (p.inside) this.place(this.design, d.part, this.stageAt(p.y));
+  }
+
+  private endDrag(): void {
+    if (!this.drag) return;
+    this.drag.ghost.remove();
+    this.drag.card?.classList.remove("dragging");
+    $("bin").classList.remove("show", "hot");
+    this.drag = null;
+    this.draw();
   }
 
   /** Where a tapped part goes: the first stage that needs it, else the top stage. */
@@ -216,22 +250,31 @@ export class Hangar {
 
   private place(design: Design, part: PartId, stage: number): void {
     const r = addPart(design, part, stage, this.pr.stages);
-    if (r.ok) this.commit(r.design, "");
-    else { this.note = r.reason; this.render(); this.note = ""; }
+    if (!r.ok) return this.flash({ text: r.reason, kind: "warn" });
+    const n = r.design;
+    const cat = PARTS[part].category;
+    const s = Math.max(0, Math.min(stage, n.stages.length - 1));
+    const key: Placed =
+      cat === "tank" ? { kind: "tank", stage: s, index: n.stages[s].tanks.length - 1 }
+      : cat === "engine" ? { kind: "engine", stage: s }
+      : cat === "decoupler" ? { kind: "decoupler", stage: n.stages.length - 2 }
+      : cat === "nose" ? { kind: "nose" } : cat === "boosters" ? { kind: "boosters" } : { kind: cat as "fins" | "shield" | "solar" | "scanner" };
+    this.commit(n, placedKey(key), null);
   }
 
-  private commit(design: Design, note: string): void {
+  private commit(design: Design, popKey: string | null, note: Hangar["note"]): void {
     this.pr.design = design;
     this.save();
-    this.note = note;
-    this.render();
-    this.note = "";
+    if (popKey) { this.pop = { key: popKey, start: performance.now() }; this.animate(); }
+    if (note) this.flash(note);
+    else this.render();
   }
 
-  private cancel(): void {
-    this.drag?.ghost.remove();
-    this.drag = null;
-    this.draw();
+  private flash(note: NonNullable<Hangar["note"]>): void {
+    this.note = note;
+    this.render();
+    clearTimeout(this.noteTimer);
+    this.noteTimer = window.setTimeout(() => { this.note = null; this.renderStats(); }, 1800);
   }
 }
 

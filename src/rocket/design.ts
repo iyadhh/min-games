@@ -2,31 +2,55 @@ import { boosterStats, engineStats, MASS, MAX_TANKS_PER_STAGE, noseDrag, PARTS, 
 
 export interface Stage { engine: PartId | null; tanks: PartId[]; }
 /** stages[0] is the bottom stage, which fires first. */
-export interface Design { stages: Stage[]; nose: boolean; fins: boolean; boosters: boolean; shield: boolean; }
+export interface Design {
+  stages: Stage[];
+  nose: PartId | null;
+  fins: boolean;
+  boosters: PartId | null;
+  shield: boolean;
+  solar: boolean;
+  scanner: boolean;
+}
 
 export type Levels = Record<UpgradeKey, number>;
+/** Gadgets that are simply on or off. */
+export type Toggle = "fins" | "shield" | "solar" | "scanner";
 
 export function starterDesign(): Design {
-  return { stages: [{ engine: "spark", tanks: ["tankS"] }], nose: true, fins: false, boosters: false, shield: false };
+  return { stages: [{ engine: "spark", tanks: ["tankS"] }], nose: "nose", fins: false, boosters: null, shield: false, solar: false, scanner: false };
 }
 
 export function cloneDesign(d: Design): Design {
   return { ...d, stages: d.stages.map((s) => ({ engine: s.engine, tanks: [...s.tanks] })) };
 }
 
-export interface StageSpec { dry: number; fuel: number; thrust: number; ve: number; vacuum: boolean; }
+/** Upgrades older saves (when nose and boosters were true/false). */
+export function normaliseDesign(raw: unknown): Design {
+  const d = { ...starterDesign(), ...(raw as Partial<Design> & Record<string, unknown>) };
+  const r = raw as Record<string, unknown> | null;
+  if (r && typeof r.nose === "boolean") d.nose = r.nose ? "nose" : null;
+  if (r && typeof r.boosters === "boolean") d.boosters = r.boosters ? "boosters" : null;
+  d.stages = Array.isArray(d.stages) && d.stages.length ? d.stages : starterDesign().stages;
+  return d;
+}
+
+export interface StageSpec { dry: number; fuel: number; thrust: number; ve: number; vacuum: boolean; spaceOnly: boolean; }
 export interface FlightSpec {
   stages: StageSpec[];
-  /** Mass that never drops: nose, shield, fins. */
+  /** Mass that never drops: nose, shield, gadgets. */
   top: number;
   boosters: { dry: number; fuel: number; thrust: number; ve: number } | null;
   dragArea: number;
   shield: boolean;
+  solar: boolean;
+  scanner: boolean;
 }
+
+const NO_ENGINE = { dry: 0, thrust: 0, ve: 1, vacuum: false, spaceOnly: false };
 
 export function flightSpec(d: Design, levels: Levels): FlightSpec {
   const stages = d.stages.map((s, i) => {
-    const e = s.engine ? engineStats(s.engine, levels[PARTS[s.engine].upgrade!]) : { dry: 0, thrust: 0, ve: 1, vacuum: false };
+    const e = s.engine ? engineStats(s.engine, levels[PARTS[s.engine].upgrade!]) : NO_ENGINE;
     let dry = e.dry + (i < d.stages.length - 1 ? MASS.decoupler : 0);
     let fuel = 0;
     for (const t of s.tanks) {
@@ -35,17 +59,21 @@ export function flightSpec(d: Design, levels: Levels): FlightSpec {
       fuel += ts.fuel;
     }
     if (i === 0 && d.fins) dry += MASS.fins;
-    return { dry, fuel, thrust: e.thrust, ve: e.ve, vacuum: e.vacuum };
+    return { dry, fuel, thrust: e.thrust, ve: e.ve, vacuum: e.vacuum, spaceOnly: e.spaceOnly };
   });
-  let dragArea = d.nose ? noseDrag(levels.nose) : 2;
+  let dragArea = d.nose ? noseDrag(d.nose, levels.nose) : 2;
   if (d.fins) dragArea *= 0.8;
-  if (d.boosters) dragArea += 0.25;
+  if (d.boosters) dragArea += d.boosters === "heavyBoosters" ? 0.4 : 0.25;
+  if (d.solar) dragArea += 0.05;
+  const top = (d.nose ? MASS[d.nose as "nose" | "aeroNose"] : 0) + (d.shield ? MASS.shield : 0) + (d.solar ? MASS.solar : 0) + (d.scanner ? MASS.scanner : 0);
   return {
     stages,
-    top: (d.nose ? MASS.nose : 0) + (d.shield ? MASS.shield : 0),
-    boosters: d.boosters ? boosterStats(levels.boosters) : null,
+    top,
+    boosters: d.boosters ? boosterStats(d.boosters, levels.boosters) : null,
     dragArea,
     shield: d.shield,
+    solar: d.solar,
+    scanner: d.scanner,
   };
 }
 
@@ -58,7 +86,8 @@ export function designStats(spec: FlightSpec): DesignStats {
   const b = spec.boosters;
   const launchMass = mass + (b ? b.dry + b.fuel : 0);
   const s0 = spec.stages[0];
-  const thrust = (s0?.thrust ?? 0) * (s0?.vacuum ? 0.5 : 1) + (b?.thrust ?? 0);
+  const liftFactor = !s0 ? 0 : s0.spaceOnly ? 0 : s0.vacuum ? 0.5 : 1;
+  const thrust = (s0?.thrust ?? 0) * liftFactor + (b?.thrust ?? 0);
   let dv = 0;
   for (const s of spec.stages) {
     if (s.thrust > 0) dv += s.ve * Math.log(mass / (mass - s.fuel));
@@ -76,6 +105,7 @@ export function problem(d: Design, spec: FlightSpec): string | null {
     if (!s.engine) return `${name} needs an engine`;
     if (s.tanks.length === 0) return `${name} needs a fuel tank`;
   }
+  if (spec.stages[0].spaceOnly && !spec.boosters) return "Ion drives only work in space: use them on a top stage";
   if (designStats(spec).twr < 1.05) return "Too heavy to lift off: add a stronger engine or fewer tanks";
   return null;
 }
@@ -95,29 +125,34 @@ export function addPart(d: Design, part: PartId, stage: number, maxStages: numbe
       st.engine = part;
       break;
     case "decoupler":
-      if (n.stages.length >= maxStages) return { ok: false, reason: maxStages === 1 ? "Unlock stage 2 in Upgrades" : `Unlock stage ${maxStages + 1} in Upgrades` };
+      if (n.stages.length >= maxStages) return { ok: false, reason: maxStages === 1 ? "Unlock Stage 2 in Upgrades" : `Unlock Stage ${maxStages + 1} in Upgrades` };
       n.stages.push({ engine: null, tanks: [] });
       break;
-    case "nose": n.nose = true; break;
+    case "nose": n.nose = part; break;
+    case "boosters": n.boosters = part; break;
     case "fins": n.fins = true; break;
-    case "boosters": n.boosters = true; break;
     case "shield": n.shield = true; break;
+    case "solar": n.solar = true; break;
+    case "scanner": n.scanner = true; break;
   }
   return { ok: true, design: n };
 }
 
-/** What can be removed from the rocket; `index` is a tank index within the stage. */
+/** A part on the rocket that can be dragged off; `index` is a tank index within the stage. */
 export type Placed =
   | { kind: "tank"; stage: number; index: number }
   | { kind: "engine"; stage: number }
   | { kind: "decoupler"; stage: number }
-  | { kind: "nose" | "fins" | "boosters" | "shield" };
+  | { kind: "nose" | "boosters" }
+  | { kind: Toggle };
 
 export function placedPart(d: Design, p: Placed): PartId {
   switch (p.kind) {
     case "tank": return d.stages[p.stage].tanks[p.index];
     case "engine": return d.stages[p.stage].engine!;
     case "decoupler": return "decoupler";
+    case "nose": return d.nose!;
+    case "boosters": return d.boosters!;
     default: return p.kind;
   }
 }
@@ -129,6 +164,8 @@ export function removePart(d: Design, p: Placed): Design {
     case "engine": n.stages[p.stage].engine = null; break;
     // Removing a decoupler removes every stage above it.
     case "decoupler": n.stages.length = p.stage + 1; break;
+    case "nose": n.nose = null; break;
+    case "boosters": n.boosters = null; break;
     default: n[p.kind] = false;
   }
   return n;

@@ -3,6 +3,7 @@ import { FRUITS, mergedTier, randomDropTier } from "./fruits";
 import { BOX, DANGER_Y, DROP_Y } from "./layout";
 import { DangerTimer, Score } from "./rules";
 import { Effects, localGet, localSet } from "./fx";
+import { Bins } from "./bins";
 
 const { Engine, Bodies, Body, Composite, Events } = Matter;
 
@@ -20,6 +21,11 @@ export class Game {
   fx = new Effects();
   score = new Score();
   danger = new DangerTimer();
+  bins = new Bins();
+  /** True while the bin is picked and the next tap throws a fruit away. */
+  binning = false;
+  /** Time a bin was last earned, for the button flash. */
+  binEarnedAt = -Infinity;
   warning = 0;
   best = Number(localGet("best") ?? 0);
   newBest = false;
@@ -49,6 +55,8 @@ export class Game {
     for (const f of this.fruits) Composite.remove(this.engine.world, f);
     this.fruits.clear();
     this.score = new Score();
+    this.bins = new Bins();
+    this.binning = false;
     this.danger.reset();
     this.warning = 0;
     this.over = false;
@@ -77,6 +85,41 @@ export class Game {
     this.next = randomDropTier();
     this.aim(this.aimX);
     this.fx.vibrate(8);
+  }
+
+  /** The fruit under a tap (a little forgiving), or null. */
+  fruitAt(x: number, y: number): FruitBody | null {
+    let best: FruitBody | null = null;
+    let bestD = Infinity;
+    for (const f of this.fruits) {
+      const d = Math.hypot(f.position.x - x, f.position.y - y) - FRUITS[f.tier].radius;
+      if (d < 10 && d < bestD) {
+        best = f;
+        bestD = d;
+      }
+    }
+    return best;
+  }
+
+  /** Picks or puts back the bin. */
+  toggleBin(): void {
+    if (this.over) return;
+    if (this.bins.count === 0) this.fx.popup(166, 100, `Bin at ${this.bins.nextAt}`);
+    this.binning = !this.binning && this.bins.count > 0;
+  }
+
+  /** Throws away the fruit under the tap; any tap ends bin mode. */
+  binAt(x: number, y: number): boolean {
+    this.binning = false;
+    const f = this.fruitAt(x, y);
+    if (!f || !this.bins.use()) return false;
+    this.fruits.delete(f);
+    Composite.remove(this.engine.world, f);
+    this.fx.burst(f.position.x, f.position.y, f.tier + 1);
+    this.fx.popup(f.position.x, f.position.y, "🗑️ Gone!");
+    this.fx.pop(f.tier);
+    this.fx.vibrate(30);
+    return true;
   }
 
   private spawn(tier: number, x: number, y: number): FruitBody {
@@ -139,6 +182,10 @@ export class Game {
     if (this.over) return;
     Engine.update(this.engine, dtMs);
     this.resolveMerges();
+    if (this.bins.update(this.score.value) > 0) {
+      this.binEarnedAt = this.now;
+      this.fx.popup(200, BOX.top + 70, "+1 🗑️ Bin earned!");
+    }
 
     let overLine = false;
     for (const f of this.fruits) {
@@ -151,6 +198,7 @@ export class Game {
 
   private endGame(): void {
     this.over = true;
+    this.binning = false;
     if (this.score.value > this.best) {
       this.best = this.score.value;
       this.newBest = true;

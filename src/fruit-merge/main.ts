@@ -3,6 +3,7 @@ import { registerServiceWorker } from "../shared/pwa";
 import { Game } from "./game";
 import { H, W } from "./layout";
 import { MENU_BTN, MUTE_BTN, render } from "./render";
+import { inBinButton } from "./bin-ui";
 
 const canvas = document.getElementById("game") as HTMLCanvasElement;
 const ctx = canvas.getContext("2d")!;
@@ -42,6 +43,14 @@ canvas.addEventListener("pointerdown", (e) => {
   }
   if (game.over) {
     if (p.y > H / 2 + 60 && p.y < H / 2 + 134) game.restart();
+    return;
+  }
+  if (inBinButton(p.x, p.y)) {
+    game.toggleBin();
+    return;
+  }
+  if (game.binning) {
+    game.binAt(p.x, p.y);
     return;
   }
   aiming = true;

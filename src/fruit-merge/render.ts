@@ -1,6 +1,7 @@
 import { FRUITS } from "./fruits";
 import type { Game } from "./game";
 import { BOX, DANGER_Y, DROP_Y, H, W } from "./layout";
+import { drawBinButton, drawBinMode } from "./bin-ui";
 
 const INK = "#4a3b2f";
 const FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
@@ -100,10 +101,11 @@ export function render(ctx: CanvasRenderingContext2D, game: Game): void {
     ctx.moveTo(game.aimX, DROP_Y);
     ctx.lineTo(game.aimX, BOX.bottom);
     ctx.stroke();
-    drawFruit(ctx, game.current, game.aimX, DROP_Y, 0, ready ? 1 : 0.4);
+    drawFruit(ctx, game.current, game.aimX, DROP_Y, 0, ready && !game.binning ? 1 : 0.4);
   }
 
   for (const f of game.fruits) drawFruit(ctx, f.tier, f.position.x, f.position.y, f.angle);
+  if (game.binning) drawBinMode(ctx, game);
 
   for (const p of game.fx.particles) {
     ctx.globalAlpha = p.life;
@@ -144,13 +146,17 @@ function drawHud(ctx: CanvasRenderingContext2D, game: Game): void {
   ctx.textAlign = "center";
   ctx.font = `700 12px ${FONT}`;
   ctx.globalAlpha = 0.6;
-  ctx.fillText("NEXT", W - 160, 30);
+  ctx.fillText("NEXT", W - 148, 30);
   ctx.globalAlpha = 1;
   ctx.save();
-  ctx.translate(W - 160, 56);
+  ctx.translate(W - 148, 56);
   ctx.scale(0.8, 0.8);
   drawFruit(ctx, game.next, 0, 0, 0);
   ctx.restore();
+
+  drawBinButton(ctx, game);
+  ctx.fillStyle = INK;
+  ctx.textAlign = "center";
 
   // mute button
   ctx.font = `20px ${FONT}`;

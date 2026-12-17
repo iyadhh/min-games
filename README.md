@@ -13,6 +13,9 @@ Live: https://iyadhh.github.io/min-games/ (install this one page to get every ga
 
 The root page (`index.html`, `src/hub.ts`) is the menu. Each game has its own page, manifest (`public/<game>/manifest.webmanifest`) and icons, so each can be added to the home screen on its own. One service worker at the root caches everything.
 
+## Fruit Merge bin
+Tap the 🗑️ button, then tap any fruit to throw it away. You start each game with 1 bin and hold at most 3. You earn another at 300, 750, 1350, 2100, 3000… points (the bar under the button shows progress). Logic in `src/fruit-merge/bins.ts`.
+
 ## Noodle Rumble rules
 - Steering is an invisible joystick: touch anywhere and drag the way you want to go (on a PC the snake follows the mouse). A second finger or the ⚡ button boosts (costs a little length).
 - Eat glowing dots to grow longer and thicker.
